@@ -108,6 +108,21 @@ input:focus { outline: 2px solid var(--accent); }
 .weight-input { width: 110px; }
 .set-input { flex: 1; min-width: 0; padding: 10px 0; }
 
+/* Progress chart */
+.chart { margin-bottom: 12px; }
+.chart-value { font-size: 22px; font-weight: 700; }
+.chart-unit { font-size: 13px; color: var(--text-2); }
+.chart-detail { font-size: 13px; color: var(--text-2); margin: 2px 0 8px; }
+/* pan-y: vertical swipes still scroll the page; horizontal drags read the chart */
+.chart svg { display: block; width: 100%; height: auto; touch-action: pan-y; overflow: visible; }
+.chart-grid { stroke: var(--separator); stroke-width: 0.5; }
+.chart-axis-label { fill: var(--text-2); font-size: 11px; }
+.chart-line { fill: none; stroke: var(--accent); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.chart-line.setup-link { stroke-dasharray: 4 4; opacity: 0.6; }
+.chart-point { fill: var(--accent); stroke: var(--card); stroke-width: 2; }
+.chart-point.setup { fill: var(--card); stroke: var(--accent); }
+.chart-crosshair { stroke: var(--text-2); stroke-width: 1; stroke-dasharray: 3 3; }
+
 /* Small pop-up message */
 .toast {
   position: fixed; left: 50%; transform: translateX(-50%);

@@ -34,6 +34,7 @@ and weights progress automatically based on history.
 - `js/store.js`: saving/loading data, unit conversion, plate rounding, 1RM math
 - `js/exercises.js`: exercise library (main / secondary / accessory)
 - `js/program.js`: goal schemes, day splits, building sessions, progression
+- `js/chart.js`: SVG line chart of estimated 1RM (Progress tab)
 - `js/app.js`: setup, workout, history, progress, and settings screens
 - Saved data (localStorage keys): `unit`, `program`, `history`, `session`
   (the in-progress workout, saved on every input)

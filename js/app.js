@@ -270,6 +270,19 @@ function renderProgress() {
     header.textContent = EXERCISES[id].name;
     container.appendChild(header);
 
+    // Chart: setup estimate plus each session, oldest first
+    const chartPoints = sessions.map((s) => ({
+      date: s.date,
+      kg: s.oneRepMax,
+      label: `${formatDate(s.date)} · ${formatWeight(s.lift.weightKg)} × ${s.lift.reps.join(", ")}`,
+    })).reverse();
+    if (startMax) {
+      chartPoints.unshift({ date: program.createdAt, kg: startMax, label: "At setup (from your heavy set)", isSetup: true });
+    }
+    if (chartPoints.length > 0) {
+      container.appendChild(progressChart(chartPoints, unit));
+    }
+
     const list = document.createElement("ul");
     list.className = "list";
     list.appendChild(listItem("Next workout", "", `${formatWeight(state.weightKg)} × ${scheme.main.reps}`));
