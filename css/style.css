@@ -103,6 +103,12 @@ input:focus { outline: 2px solid var(--accent); }
 .tag { font-size: 12px; padding: 3px 8px; border-radius: 6px; background: var(--card-2); color: var(--text-2); }
 .tag.main { background: rgba(10, 132, 255, 0.2); color: var(--accent); }
 
+.swap {
+  align-self: flex-start; background: none; border: none; padding: 0;
+  color: var(--accent); font-size: 15px; font-family: inherit;
+}
+.swap:active { opacity: 0.6; }
+
 .input-row { display: flex; align-items: center; gap: 8px; color: var(--text-2); font-size: 15px; }
 .input-row .label { width: 52px; flex-shrink: 0; }
 .weight-input { width: 110px; }

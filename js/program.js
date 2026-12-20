@@ -1,7 +1,9 @@
 // Builds a program from the setup answers and applies progressive overload.
 // Uses EXERCISES from exercises.js and the weight math in store.js.
 
-// Sets and reps for each exercise type, per goal
+const PROGRAM_VERSION = 2; // bump when the program format changes
+
+// Sets and reps for each role in a workout, per goal
 const GOAL_SCHEMES = {
   powerlifting: {
     main:      { sets: 5, reps: 3 },
@@ -23,32 +25,54 @@ const GOAL_SCHEMES = {
   },
 };
 
-// The rotation of training days. Accessories are listed in priority order;
-// the goal decides how many are used (accessoryCount).
+// Training-day rotations. Balance rules (checked by tests/check-balance.js):
+// - Weekly pulling sets >= pressing sets, every pressing day also has pulling,
+//   and rear-delt / rotator-cuff work every week, to keep shoulders healthy.
+// - Quads and hamstrings get similar volume.
+// - 4-5 days: no lower-body main lifts or pressing on back-to-back days.
+// - Accessories are in priority order. Goals use the first 2-4, so the most
+//   important balancing work (usually pulling) comes first.
 const FOUR_DAY_SPLIT = [
-  { name: "Squat Day",    main: "squat",    secondary: ["romanian_deadlift"], accessories: ["leg_press", "leg_curl", "calf_raise", "hanging_leg_raise"] },
-  { name: "Bench Day",    main: "bench",    secondary: ["close_grip_bench"],  accessories: ["db_row", "lateral_raise", "triceps_pushdown", "chest_fly"] },
-  { name: "Deadlift Day", main: "deadlift", secondary: ["front_squat"],       accessories: ["lat_pulldown", "back_extension", "db_curl", "face_pull"] },
-  { name: "Press Day",    main: "ohp",      secondary: ["incline_bench"],     accessories: ["cable_row", "lateral_raise", "triceps_pushdown", "db_curl"] },
+  { name: "Squat Day",    focus: "lower", main: "squat",    secondary: ["romanian_deadlift"], accessories: ["db_split_squat", "leg_curl", "calf_raise", "hanging_leg_raise"] },
+  { name: "Bench Day",    focus: "upper", main: "bench",    secondary: ["barbell_row"],       accessories: ["face_pull", "lat_pulldown", "triceps_pushdown", "lateral_raise"] },
+  { name: "Deadlift Day", focus: "lower", main: "deadlift", secondary: ["front_squat"],       accessories: ["leg_press", "back_extension", "calf_raise", "hanging_leg_raise"] },
+  { name: "Press Day",    focus: "upper", main: "ohp",      secondary: ["incline_bench"],     accessories: ["cable_row", "db_rear_delt_fly", "db_curl", "cable_external_rotation"] },
 ];
 
 const SPLITS = {
+  // 3 days: full body, meant for every other day (e.g. Mon/Wed/Fri)
   3: [
-    { name: "Squat Day",    main: "squat",    secondary: ["close_grip_bench"],  accessories: ["leg_curl", "db_row", "calf_raise", "hanging_leg_raise"] },
-    { name: "Bench Day",    main: "bench",    secondary: ["romanian_deadlift"], accessories: ["lat_pulldown", "lateral_raise", "triceps_pushdown", "db_curl"] },
-    { name: "Deadlift Day", main: "deadlift", secondary: ["incline_bench"],     accessories: ["leg_press", "cable_row", "face_pull", "chest_fly"] },
+    { name: "Squat Day",    focus: "full", main: "squat",    secondary: ["incline_bench"],     accessories: ["db_row", "face_pull", "leg_curl", "triceps_pushdown"] },
+    { name: "Bench Day",    focus: "full", main: "bench",    secondary: ["romanian_deadlift"], accessories: ["lat_pulldown", "db_split_squat", "db_rear_delt_fly", "db_curl"] },
+    { name: "Deadlift Day", focus: "full", main: "deadlift", secondary: ["ohp"],               accessories: ["cable_row", "face_pull", "leg_press", "lateral_raise"] },
   ],
+  // 4 days: upper/lower, alternating
   4: FOUR_DAY_SPLIT,
+  // 5 days: adds a pressing-free back and arms day before the next squat day
   5: [
     ...FOUR_DAY_SPLIT,
-    { name: "Volume Day", main: null, secondary: ["pause_squat", "barbell_row"], accessories: ["leg_extension", "chest_fly", "db_curl", "face_pull"] },
+    { name: "Back & Arms", focus: "upper", main: null, secondary: ["chest_supported_row", "lat_pulldown"], accessories: ["db_curl", "triceps_pushdown", "face_pull", "lateral_raise"] },
   ],
 };
 
-// answers: { goal, experience, days, maxes: { squat: { weightKg, reps } | null, ... } }
+// Easier on the shoulders: dumbbells and a neutral grip let the joint move naturally
+const SHOULDER_FRIENDLY_SWAPS = {
+  bench: "db_bench",
+  incline_bench: "db_incline_press",
+  ohp: "db_shoulder_press",
+};
+
+const WARM_UPS = {
+  upper: "Shoulders first: band pull-aparts 2×15, band external rotations 2×15, arm circles. Then 2–3 lighter ramp-up sets of your first lift.",
+  lower: "5 min easy bike or walk, bodyweight squats, leg swings, hip circles. Then 2–3 lighter ramp-up sets of your first lift.",
+  full: "5 min easy cardio, band pull-aparts 2×15, band external rotations 2×15, bodyweight squats. Then 2–3 lighter ramp-up sets.",
+};
+
+// answers: { goal, experience, days, equipment, shoulders,
+//            maxes: { squat: { weightKg, reps } | null, ... } }
 function createProgram(answers, unit) {
-  const scheme = GOAL_SCHEMES[answers.goal];
   const split = SPLITS[answers.days];
+  const scheme = GOAL_SCHEMES[answers.goal];
 
   // Estimated 1RM for each main lift, from the heavy set entered in setup
   const startMaxes = {};
@@ -57,94 +81,154 @@ function createProgram(answers, unit) {
     startMaxes[id] = set ? estimate1RM(set.weightKg, set.reps) : null;
   }
 
-  // Starting weight (and rep target) for every exercise in the program
-  const lifts = {};
-  for (const day of split) {
-    for (const id of exercisesForDay(day, scheme)) {
-      lifts[id] = lifts[id] || startingState(id, scheme, startMaxes, unit);
+  // Swaps: slot exercise id -> exercise actually used
+  const swaps = {};
+  if (answers.equipment === "dumbbells") {
+    for (const day of split) {
+      for (const slot of daySlots(day, scheme)) {
+        const alt = EXERCISES[slot.slotId].alt;
+        if (alt) swaps[slot.slotId] = alt;
+      }
     }
   }
+  if (answers.shoulders === "yes") {
+    Object.assign(swaps, SHOULDER_FRIENDLY_SWAPS);
+  }
 
-  return {
+  const program = {
+    version: PROGRAM_VERSION,
     goal: answers.goal,
     experience: answers.experience,
     split,
+    swaps,
     startMaxes,
-    lifts,
+    lifts: {}, // exercise id -> { weightKg, reps, fails }
     nextDay: 0,
     createdAt: new Date().toISOString(),
   };
+
+  // Set starting weights for everything in the program
+  for (const day of split) {
+    for (const slot of daySlots(day, scheme)) liftState(program, slot, unit);
+  }
+  return program;
 }
 
-function exercisesForDay(day, scheme) {
+// The exercises in a day, each with its role: main, secondary, or accessory
+function daySlots(day, scheme) {
   return [
-    ...(day.main ? [day.main] : []),
-    ...day.secondary,
-    ...day.accessories.slice(0, scheme.accessoryCount),
+    ...(day.main ? [{ slotId: day.main, role: "main" }] : []),
+    ...day.secondary.map((id) => ({ slotId: id, role: "secondary" })),
+    ...day.accessories.slice(0, scheme.accessoryCount).map((id) => ({ slotId: id, role: "accessory" })),
   ];
 }
 
-function startingState(id, scheme, startMaxes, unit) {
-  const exercise = EXERCISES[id];
+// The exercise used for a slot, after any swap
+function resolveExercise(program, slotId) {
+  return (program.swaps || {})[slotId] || slotId;
+}
 
-  if (exercise.type === "accessory") {
-    return { weightKg: 0, reps: scheme.accessory.min, fails: 0 };
+// Rep range for double progression. Compound slots: target reps to +4.
+function repRange(role, scheme) {
+  if (role === "accessory") return [scheme.accessory.min, scheme.accessory.max];
+  return [scheme[role].reps, scheme[role].reps + 4];
+}
+
+function isLinear(id) {
+  return EXERCISES[id].equipment === "barbell";
+}
+
+// Progress for an exercise, created the first time it's used
+function liftState(program, slot, unit) {
+  const id = resolveExercise(program, slot.slotId);
+  if (!program.lifts[id]) {
+    program.lifts[id] = startingState(id, slot.role, program, unit);
   }
+  return program.lifts[id];
+}
 
-  const oneRepMax = exercise.type === "main"
-    ? startMaxes[id]
-    : startMaxes[exercise.parent] && startMaxes[exercise.parent] * exercise.ratio;
+function startingState(id, role, program, unit) {
+  const exercise = EXERCISES[id];
+  const reps = repRange(role, GOAL_SCHEMES[program.goal])[0];
 
-  // Start at 90% of what you could do for these reps, to leave room to progress
-  const reps = scheme[exercise.type].reps;
-  const weightKg = oneRepMax
-    ? roundToPlate(weightForReps(oneRepMax, reps) * 0.9, unit)
-    : barWeight(unit);
+  const parentMax = exercise.parent && program.startMaxes[exercise.parent];
+  const oneRepMax = MAIN_LIFTS.includes(id)
+    ? program.startMaxes[id]
+    : parentMax && parentMax * exercise.ratio;
 
-  return { weightKg: Math.max(weightKg, barWeight(unit)), fails: 0 };
+  // Start at 90% of what you could do for these reps, to leave room to progress.
+  // No estimate -> 0, meaning "pick a weight" (barbells start at the empty bar).
+  let weightKg = oneRepMax ? roundToPlate(weightForReps(oneRepMax, reps) * 0.9, unit) : 0;
+  if (exercise.equipment === "barbell") weightKg = Math.max(weightKg, barWeight(unit));
+
+  return { weightKg, reps, fails: 0 };
 }
 
 function barWeight(unit) {
   return unit === "lb" ? 45 * KG_PER_LB : 20;
 }
 
-// Today's workout: the next day in the rotation, with target weights and reps
-function buildSession(program) {
-  const scheme = GOAL_SCHEMES[program.goal];
+// Today's workout: the next day in the rotation
+function buildSession(program, unit) {
   const day = program.split[program.nextDay];
+  const scheme = GOAL_SCHEMES[program.goal];
 
-  const exercises = exercisesForDay(day, scheme).map((id) => {
-    const exercise = EXERCISES[id];
-    const state = program.lifts[id];
-    const plan = scheme[exercise.type];
-    const targetReps = exercise.type === "accessory" ? state.reps : plan.reps;
+  return {
+    dayIndex: program.nextDay,
+    dayName: day.name,
+    warmUp: WARM_UPS[day.focus],
+    exercises: daySlots(day, scheme).map((slot) => buildExercise(program, slot, unit)),
+  };
+}
 
-    return {
-      id,
-      name: exercise.name,
-      type: exercise.type,
-      bodyweight: Boolean(exercise.bodyweight),
-      plannedKg: state.weightKg,
-      weightKg: state.weightKg,             // what the user actually lifts
-      targetReps,
-      repRange: exercise.type === "accessory" ? [plan.min, plan.max] : null,
-      reps: Array(plan.sets).fill(targetReps), // reps done per set (editable)
-    };
-  });
+function buildExercise(program, slot, unit) {
+  const id = resolveExercise(program, slot.slotId);
+  const exercise = EXERCISES[id];
+  const scheme = GOAL_SCHEMES[program.goal];
+  const state = liftState(program, slot, unit);
+  const linear = isLinear(id);
+  const range = repRange(slot.role, scheme);
+  const targetReps = linear ? range[0] : Math.min(Math.max(state.reps, range[0]), range[1]);
 
-  return { dayIndex: program.nextDay, dayName: day.name, exercises };
+  return {
+    id,
+    slotId: slot.slotId,
+    role: slot.role,
+    name: exercise.name,
+    linear,
+    bodyweight: exercise.equipment === "bodyweight",
+    perHand: Boolean(exercise.perHand),
+    plannedKg: state.weightKg,
+    weightKg: state.weightKg,                            // what the user actually lifts
+    targetReps,
+    repRange: linear ? null : range,
+    reps: Array(scheme[slot.role].sets).fill(targetReps), // reps done per set (editable)
+  };
+}
+
+// Switch a session exercise to its alternative, or back. Remembered for future workouts.
+function swapExercise(program, session, index, unit) {
+  const current = session.exercises[index];
+  const alt = EXERCISES[current.slotId].alt;
+  if (!alt) return;
+
+  program.swaps = program.swaps || {};
+  if (program.swaps[current.slotId]) {
+    delete program.swaps[current.slotId];
+  } else {
+    program.swaps[current.slotId] = alt;
+  }
+  session.exercises[index] = buildExercise(program, { slotId: current.slotId, role: current.role }, unit);
 }
 
 // Applies progressive overload, moves to the next day, and returns a history entry
 function finishSession(program, session, unit) {
-  const scheme = GOAL_SCHEMES[program.goal];
-
   for (const exercise of session.exercises) {
     const state = program.lifts[exercise.id];
-    if (exercise.type === "accessory") {
-      progressAccessory(state, exercise, scheme.accessory, unit);
+    if (exercise.linear) {
+      progressLinear(state, exercise, program.experience, unit);
     } else {
-      progressCompound(state, exercise, program.experience, unit);
+      progressDouble(state, exercise, unit);
     }
   }
 
@@ -158,19 +242,20 @@ function finishSession(program, session, unit) {
       id: e.id,
       name: e.name,
       weightKg: e.weightKg,
+      perHand: e.perHand,
       reps: e.reps,
       targetReps: e.targetReps,
     })),
   };
 }
 
-// Compound lifts: hit every set -> add weight. Miss twice in a row -> drop 10%.
+// Barbell lifts: hit every set -> add weight. Miss twice in a row -> drop 10%.
 // Example (beginner, lb): squat 225 × 5,5,5,5 -> next time 235.
-function progressCompound(state, exercise, experience, unit) {
+function progressLinear(state, exercise, experience, unit) {
   const hitAll = exercise.reps.every((r) => r >= exercise.targetReps);
 
   if (hitAll) {
-    state.weightKg = exercise.weightKg + compoundIncrement(exercise.id, experience, unit);
+    state.weightKg = exercise.weightKg + linearIncrement(exercise.id, experience, unit);
     state.fails = 0;
   } else {
     state.fails += 1;
@@ -185,25 +270,27 @@ function progressCompound(state, exercise, experience, unit) {
 }
 
 // Beginners add 10 lb / 5 kg to lower-body lifts; everything else 5 lb / 2.5 kg
-function compoundIncrement(id, experience, unit) {
+function linearIncrement(id, experience, unit) {
   const bigJump = EXERCISES[id].lower && experience === "beginner";
   if (unit === "lb") return (bigJump ? 10 : 5) * KG_PER_LB;
   return bigJump ? 5 : 2.5;
 }
 
-// Accessories, double progression: hit the rep target on every set -> +1 rep next time.
-// At the top of the range -> add weight and go back to the bottom of the range.
+// Everything else, double progression: hit the rep target on every set -> +1 rep.
+// At the top of the range -> add weight and go back to the bottom.
 // Example (8–12): 50 lb × 12,12,12 -> next time 55 lb × 8.
-function progressAccessory(state, exercise, plan, unit) {
+function progressDouble(state, exercise, unit) {
+  const [min, max] = exercise.repRange;
   state.weightKg = exercise.weightKg;
+  state.reps = exercise.targetReps;
 
   const hitAll = exercise.reps.every((r) => r >= exercise.targetReps);
   if (!hitAll) return;
 
-  if (exercise.targetReps < plan.max) {
+  if (exercise.targetReps < max) {
     state.reps = exercise.targetReps + 1;
   } else if (!exercise.bodyweight && exercise.weightKg > 0) {
     state.weightKg = roundToPlate(exercise.weightKg + toKg(unit === "lb" ? 5 : 2.5, unit), unit);
-    state.reps = plan.min;
+    state.reps = min;
   }
 }

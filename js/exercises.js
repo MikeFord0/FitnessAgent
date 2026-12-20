@@ -1,40 +1,56 @@
 // Exercise library.
-// type "main":      the four main lifts, started from your setup numbers
-// type "secondary": compound variations, started at `ratio` × the parent lift's 1RM
-// type "accessory": you pick the starting weight; double progression after that
-// lower: true for lower-body lifts (bigger weight jumps for beginners)
-// bodyweight: true when there's no weight to enter
+// pattern:   movement pattern, used to keep programs balanced (tests/check-balance.js)
+//            "quad" | "ham" | "push-h" | "push-v" | "pull-h" | "pull-v" |
+//            "rear-delt" (rear delts + rotator cuff) | "side-delt" |
+//            "biceps" | "triceps" | "calf" | "core"
+// equipment: "barbell" | "dumbbell" | "cable" | "machine" | "bodyweight"
+//            Barbell lifts add weight every successful session (linear progression);
+//            everything else works up a rep range first (double progression).
+// alt:       the swap offered on the Workout screen. Must have the same pattern.
+// parent, ratio: starting weight = ratio × the parent lift's estimated 1RM
+// perHand:   the weight is per dumbbell (shown as "each")
+// lower:     lower-body lift (bigger weight jumps for beginners)
 
 const EXERCISES = {
-  // Main lifts
-  squat:    { name: "Back Squat",     type: "main", lower: true },
-  bench:    { name: "Bench Press",    type: "main", lower: false },
-  deadlift: { name: "Deadlift",       type: "main", lower: true },
-  ohp:      { name: "Overhead Press", type: "main", lower: false },
+  // Main barbell lifts
+  squat:    { name: "Back Squat",     pattern: "quad",   equipment: "barbell", lower: true, alt: "goblet_squat" },
+  bench:    { name: "Bench Press",    pattern: "push-h", equipment: "barbell", alt: "db_bench" },
+  deadlift: { name: "Deadlift",       pattern: "ham",    equipment: "barbell", lower: true, alt: "db_rdl" },
+  ohp:      { name: "Overhead Press", pattern: "push-v", equipment: "barbell", alt: "db_shoulder_press" },
 
-  // Secondary compounds
-  pause_squat:       { name: "Pause Squat",       type: "secondary", parent: "squat",    ratio: 0.8,  lower: true },
-  front_squat:       { name: "Front Squat",       type: "secondary", parent: "squat",    ratio: 0.75, lower: true },
-  romanian_deadlift: { name: "Romanian Deadlift", type: "secondary", parent: "deadlift", ratio: 0.6,  lower: true },
-  close_grip_bench:  { name: "Close-Grip Bench",  type: "secondary", parent: "bench",    ratio: 0.85, lower: false },
-  incline_bench:     { name: "Incline Bench",     type: "secondary", parent: "bench",    ratio: 0.75, lower: false },
-  barbell_row:       { name: "Barbell Row",       type: "secondary", parent: "bench",    ratio: 0.7,  lower: false },
+  // Barbell variations
+  front_squat:       { name: "Front Squat",         pattern: "quad",   equipment: "barbell", lower: true, parent: "squat",    ratio: 0.75, alt: "db_split_squat" },
+  romanian_deadlift: { name: "Romanian Deadlift",   pattern: "ham",    equipment: "barbell", lower: true, parent: "deadlift", ratio: 0.6,  alt: "db_rdl" },
+  incline_bench:     { name: "Incline Bench Press", pattern: "push-h", equipment: "barbell", parent: "bench", ratio: 0.75, alt: "db_incline_press" },
+  barbell_row:       { name: "Barbell Row",         pattern: "pull-h", equipment: "barbell", parent: "bench", ratio: 0.7,  alt: "db_row" },
 
-  // Accessories
-  leg_press:         { name: "Leg Press",              type: "accessory" },
-  leg_curl:          { name: "Leg Curl",               type: "accessory" },
-  leg_extension:     { name: "Leg Extension",          type: "accessory" },
-  calf_raise:        { name: "Standing Calf Raise",    type: "accessory" },
-  back_extension:    { name: "Back Extension",         type: "accessory", bodyweight: true },
-  hanging_leg_raise: { name: "Hanging Leg Raise",      type: "accessory", bodyweight: true },
-  lat_pulldown:      { name: "Lat Pulldown",           type: "accessory" },
-  cable_row:         { name: "Seated Cable Row",       type: "accessory" },
-  db_row:            { name: "Dumbbell Row",           type: "accessory" },
-  face_pull:         { name: "Face Pull",              type: "accessory" },
-  lateral_raise:     { name: "Dumbbell Lateral Raise", type: "accessory" },
-  triceps_pushdown:  { name: "Triceps Pushdown",       type: "accessory" },
-  db_curl:           { name: "Dumbbell Curl",          type: "accessory" },
-  chest_fly:         { name: "Cable Chest Fly",        type: "accessory" },
+  // Dumbbell (single-arm and single-leg work also evens out left/right differences)
+  goblet_squat:          { name: "Goblet Squat",                    pattern: "quad",      equipment: "dumbbell", lower: true, parent: "squat",    ratio: 0.3 },
+  db_split_squat:        { name: "DB Bulgarian Split Squat",        pattern: "quad",      equipment: "dumbbell", lower: true, parent: "squat",    ratio: 0.2,  perHand: true },
+  db_walking_lunge:      { name: "DB Walking Lunge",                pattern: "quad",      equipment: "dumbbell", lower: true, parent: "squat",    ratio: 0.15, perHand: true },
+  db_rdl:                { name: "DB Romanian Deadlift",            pattern: "ham",       equipment: "dumbbell", lower: true, parent: "deadlift", ratio: 0.28, perHand: true },
+  db_bench:              { name: "DB Bench Press",                  pattern: "push-h",    equipment: "dumbbell", parent: "bench", ratio: 0.37, perHand: true },
+  db_incline_press:      { name: "Incline DB Press",                pattern: "push-h",    equipment: "dumbbell", parent: "bench", ratio: 0.32, perHand: true },
+  db_shoulder_press:     { name: "Seated DB Press (neutral grip)",  pattern: "push-v",    equipment: "dumbbell", parent: "ohp",   ratio: 0.4,  perHand: true },
+  db_row:                { name: "One-Arm DB Row",                  pattern: "pull-h",    equipment: "dumbbell", parent: "bench", ratio: 0.35, perHand: true },
+  chest_supported_row:   { name: "Chest-Supported DB Row",          pattern: "pull-h",    equipment: "dumbbell", parent: "bench", ratio: 0.25, perHand: true },
+  db_rear_delt_fly:      { name: "DB Rear Delt Fly",                pattern: "rear-delt", equipment: "dumbbell", perHand: true },
+  db_external_rotation:  { name: "Side-Lying DB External Rotation", pattern: "rear-delt", equipment: "dumbbell", perHand: true },
+  lateral_raise:         { name: "DB Lateral Raise",                pattern: "side-delt", equipment: "dumbbell", perHand: true },
+  db_curl:               { name: "DB Curl",                         pattern: "biceps",    equipment: "dumbbell", perHand: true },
+  db_overhead_extension: { name: "DB Overhead Triceps Extension",   pattern: "triceps",   equipment: "dumbbell" },
+
+  // Cables, machines, bodyweight
+  leg_press:               { name: "Leg Press",               pattern: "quad",      equipment: "machine", lower: true, alt: "db_walking_lunge" },
+  leg_curl:                { name: "Leg Curl",                pattern: "ham",       equipment: "machine", lower: true },
+  calf_raise:              { name: "Standing Calf Raise",     pattern: "calf",      equipment: "machine" },
+  back_extension:          { name: "Back Extension",          pattern: "ham",       equipment: "bodyweight" },
+  hanging_leg_raise:       { name: "Hanging Leg Raise",       pattern: "core",      equipment: "bodyweight" },
+  lat_pulldown:            { name: "Lat Pulldown",            pattern: "pull-v",    equipment: "cable" },
+  cable_row:               { name: "Seated Cable Row",        pattern: "pull-h",    equipment: "cable", alt: "chest_supported_row" },
+  face_pull:               { name: "Face Pull",               pattern: "rear-delt", equipment: "cable", alt: "db_rear_delt_fly" },
+  cable_external_rotation: { name: "Cable External Rotation", pattern: "rear-delt", equipment: "cable", alt: "db_external_rotation" },
+  triceps_pushdown:        { name: "Triceps Pushdown",        pattern: "triceps",   equipment: "cable", alt: "db_overhead_extension" },
 };
 
 const MAIN_LIFTS = ["squat", "bench", "deadlift", "ohp"];

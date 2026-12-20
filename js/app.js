@@ -5,8 +5,8 @@ let history = store.load("history", []);    // finished sessions, newest first
 let session = store.load("session", null);  // today's workout, saved as you type
 
 // ----- Helpers -----
-function formatWeight(kg) {
-  return `${displayWeight(kg, unit)} ${unit}`;
+function formatWeight(kg, perHand) {
+  return `${displayWeight(kg, unit)} ${unit}${perHand ? " each" : ""}`;
 }
 
 function formatDate(iso) {
@@ -83,7 +83,7 @@ function setUnit(value) {
 }
 
 // ----- Setup -----
-const setupAnswers = { goal: "powerbuilding", experience: "beginner", days: "4" };
+const setupAnswers = { goal: "powerbuilding", experience: "beginner", days: "4", equipment: "barbell", shoulders: "no" };
 
 const GOAL_HINTS = {
   powerlifting: "Heavy, low-rep compounds (5×3) and a couple of accessories. Built to raise your squat, bench, and deadlift.",
@@ -98,11 +98,25 @@ const EXPERIENCE_HINTS = {
 
 setupSegmented("setup-goal", setupAnswers.goal, (v) => { setupAnswers.goal = v; renderSetupHints(); });
 setupSegmented("setup-experience", setupAnswers.experience, (v) => { setupAnswers.experience = v; renderSetupHints(); });
+const EQUIPMENT_HINTS = {
+  barbell: "Barbell squat, bench, deadlift, and press. You can swap any exercise to dumbbells during a workout.",
+  dumbbells: "Uses dumbbell versions wherever there's a good one. Single-arm and single-leg work also evens out left/right differences.",
+};
+
+const SHOULDER_HINTS = {
+  no: "Every program pairs pressing with more pulling and includes rear-delt and rotator-cuff work.",
+  yes: "Pressing uses dumbbells and a neutral grip, which let your shoulder move naturally. Stop any exercise that hurts, and see a professional for ongoing pain.",
+};
+
 setupSegmented("setup-days", setupAnswers.days, (v) => { setupAnswers.days = v; });
+setupSegmented("setup-equipment", setupAnswers.equipment, (v) => { setupAnswers.equipment = v; renderSetupHints(); });
+setupSegmented("setup-shoulders", setupAnswers.shoulders, (v) => { setupAnswers.shoulders = v; renderSetupHints(); });
 
 function renderSetupHints() {
   document.getElementById("goal-hint").textContent = GOAL_HINTS[setupAnswers.goal];
   document.getElementById("experience-hint").textContent = EXPERIENCE_HINTS[setupAnswers.experience];
+  document.getElementById("equipment-hint").textContent = EQUIPMENT_HINTS[setupAnswers.equipment];
+  document.getElementById("shoulders-hint").textContent = SHOULDER_HINTS[setupAnswers.shoulders];
   document.querySelectorAll(".unit-placeholder").forEach((input) => (input.placeholder = unit));
 }
 
@@ -133,32 +147,47 @@ const sessionEl = document.getElementById("session");
 
 function renderWorkout() {
   if (!session) {
-    session = buildSession(program);
+    session = buildSession(program, unit);
     store.save("session", session);
+    store.save("program", program); // building can set starting weights
   }
 
   document.getElementById("day-label").textContent =
     `Day ${session.dayIndex + 1} of ${program.split.length} · ${session.dayName}`;
 
   // Names and numbers here come from the app itself, so innerHTML is safe
-  sessionEl.innerHTML = session.exercises.map(exerciseCard).join("");
+  const warmUp = `
+    <div class="card exercise">
+      <span class="exercise-name">Warm-up</span>
+      <div class="exercise-target">${session.warmUp}</div>
+    </div>`;
+  sessionEl.innerHTML = warmUp + session.exercises.map(exerciseCard).join("");
 }
+
+const EQUIPMENT_NAMES = { barbell: "barbell", dumbbell: "dumbbells", cable: "cable", machine: "machine", bodyweight: "bodyweight" };
 
 function exerciseCard(exercise, index) {
   const sets = exercise.reps.length;
   const target = exercise.repRange
     ? `${sets} × ${exercise.targetReps} (range ${exercise.repRange[0]}–${exercise.repRange[1]})`
     : `${sets} × ${exercise.targetReps}`;
-  const planned = exercise.plannedKg ? ` @ ${formatWeight(exercise.plannedKg)}` : "";
-  const tag = { main: "Main", secondary: "Compound", accessory: "Accessory" }[exercise.type];
+  const planned = exercise.plannedKg ? ` @ ${formatWeight(exercise.plannedKg, exercise.perHand)}` : "";
+  const tag = { main: "Main", secondary: "Compound", accessory: "Accessory" }[exercise.role];
   const weightValue = exercise.weightKg ? displayWeight(exercise.weightKg, unit) : "";
+
+  // Swap button: to the alternative, or back to the original
+  const slot = EXERCISES[exercise.slotId];
+  const swapTo = exercise.id === exercise.slotId ? EXERCISES[slot.alt] : slot;
+  const swapButton = slot.alt
+    ? `<button class="swap" data-swap="${index}">⇄ Use ${EQUIPMENT_NAMES[swapTo.equipment]}</button>`
+    : "";
 
   const weightRow = exercise.bodyweight ? "" : `
     <div class="input-row">
       <span class="label">Weight</span>
       <input class="weight-input" type="number" inputmode="decimal" min="0" step="any"
              data-exercise="${index}" data-field="weight" value="${weightValue}" placeholder="Pick">
-      <span>${unit}</span>
+      <span>${unit}${exercise.perHand ? " each" : ""}</span>
     </div>`;
 
   const setInputs = exercise.reps.map((reps, set) => `
@@ -169,9 +198,10 @@ function exerciseCard(exercise, index) {
     <div class="card exercise">
       <div class="exercise-header">
         <span class="exercise-name">${exercise.name}</span>
-        <span class="tag ${exercise.type}">${tag}</span>
+        <span class="tag ${exercise.role}">${tag}</span>
       </div>
       <div class="exercise-target">Target: ${target}${exercise.bodyweight ? "" : planned}</div>
+      ${swapButton}
       ${weightRow}
       <div class="input-row"><span class="label">Reps</span>${setInputs}</div>
     </div>`;
@@ -190,6 +220,18 @@ sessionEl.addEventListener("input", (event) => {
     exercise.reps[input.dataset.set] = value;
   }
   store.save("session", session);
+});
+
+// Swap an exercise to its dumbbell (or other) alternative; remembered from now on
+sessionEl.addEventListener("click", (event) => {
+  const button = event.target.closest("[data-swap]");
+  if (!button) return;
+
+  swapExercise(program, session, Number(button.dataset.swap), unit);
+  store.save("program", program);
+  store.save("session", session);
+  renderWorkout();
+  renderProgress();
 });
 
 document.getElementById("finish-button").addEventListener("click", () => {
@@ -226,7 +268,7 @@ function renderHistory() {
     list.appendChild(header);
 
     for (const exercise of entry.exercises) {
-      const weight = exercise.weightKg ? `${formatWeight(exercise.weightKg)} × ` : "";
+      const weight = exercise.weightKg ? `${formatWeight(exercise.weightKg, exercise.perHand)} × ` : "";
       const hitAll = exercise.reps.every((r) => r >= exercise.targetReps);
       list.appendChild(listItem(exercise.name, `${weight}${exercise.reps.join(", ")}`, hitAll ? "✓" : ""));
     }
@@ -248,11 +290,13 @@ function deleteSession(id) {
 function renderProgress() {
   const container = document.getElementById("progress");
   container.innerHTML = "";
-  const scheme = GOAL_SCHEMES[program.goal];
 
-  for (const id of MAIN_LIFTS) {
-    const state = program.lifts[id];
-    if (!state) continue; // e.g. OHP isn't in the 3-day program
+  // The main lift of each training day (after swaps, e.g. DB Bench Press)
+  const mainSlots = program.split.filter((day) => day.main).map((day) => ({ slotId: day.main, role: "main" }));
+
+  for (const slot of mainSlots) {
+    const next = buildExercise(program, slot, unit);
+    const id = next.id;
 
     // Best estimated 1RM from each session that included this lift (newest first)
     const sessions = history
@@ -261,7 +305,7 @@ function renderProgress() {
       .map((s) => ({ ...s, oneRepMax: estimate1RM(s.lift.weightKg, Math.max(...s.lift.reps)) }));
 
     // Training sets aren't max efforts, so compare your *best* estimate to setup
-    const startMax = program.startMaxes[id];
+    const startMax = program.startMaxes[id]; // only barbell main lifts have one
     const bestMax = Math.max(startMax || 0, ...sessions.map((s) => s.oneRepMax));
     const roundedMax = (kg) => (kg ? `${Math.round(fromKg(kg, unit))} ${unit}` : "–");
 
@@ -274,7 +318,7 @@ function renderProgress() {
     const chartPoints = sessions.map((s) => ({
       date: s.date,
       kg: s.oneRepMax,
-      label: `${formatDate(s.date)} · ${formatWeight(s.lift.weightKg)} × ${s.lift.reps.join(", ")}`,
+      label: `${formatDate(s.date)} · ${formatWeight(s.lift.weightKg, next.perHand)} × ${s.lift.reps.join(", ")}`,
     })).reverse();
     if (startMax) {
       chartPoints.unshift({ date: program.createdAt, kg: startMax, label: "At setup (from your heavy set)", isSetup: true });
@@ -285,14 +329,15 @@ function renderProgress() {
 
     const list = document.createElement("ul");
     list.className = "list";
-    list.appendChild(listItem("Next workout", "", `${formatWeight(state.weightKg)} × ${scheme.main.reps}`));
+    const nextWeight = next.plannedKg ? `${formatWeight(next.plannedKg, next.perHand)} × ` : "";
+    list.appendChild(listItem("Next workout", "", `${nextWeight}${next.targetReps}`));
     list.appendChild(listItem("Best estimated 1RM", "", roundedMax(bestMax)));
     list.appendChild(listItem("At setup", "", roundedMax(startMax)));
 
     for (const s of sessions.slice(0, 5)) {
       list.appendChild(listItem(
         formatDate(s.date),
-        `${formatWeight(s.lift.weightKg)} × ${s.lift.reps.join(", ")}`,
+        `${formatWeight(s.lift.weightKg, next.perHand)} × ${s.lift.reps.join(", ")}`,
         `e1RM ${roundedMax(s.oneRepMax)}`
       ));
     }
@@ -338,6 +383,15 @@ function renderAll() {
 }
 
 function start() {
+  // Programs from an older app version can't be read; set up again (history is kept)
+  if (program && program.version !== PROGRAM_VERSION) {
+    program = null;
+    session = null;
+    store.save("program", program);
+    store.save("session", session);
+    setTimeout(() => showToast("The app was updated. Please set up your program again."), 300);
+  }
+
   const needsSetup = !program;
   document.body.classList.toggle("setup-mode", needsSetup);
 

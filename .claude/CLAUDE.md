@@ -8,10 +8,18 @@ and weights progress automatically based on history.
 ## Training logic (js/program.js)
 - Main lifts: squat, bench, deadlift, OHP. Starting weights come from a recent
   heavy set via estimated 1RM (Epley), started at 90%.
-- Compounds: hit all target reps → add weight (beginner lower body +10 lb/5 kg,
+- Barbell lifts: hit all target reps → add weight (beginner lower body +10 lb/5 kg,
   else +5 lb/2.5 kg). Miss twice in a row → drop 10%.
-- Accessories: double progression within a rep range, then add weight.
+- Everything else (dumbbell, cable, machine): double progression within a rep
+  range, then add weight.
 - Weights round to plates: 5 lb / 2.5 kg steps.
+- Every barbell/cable exercise has a dumbbell `alt` with the same movement
+  pattern; swaps are stored in `program.swaps` and offered on the Workout screen.
+- Balance rules for shoulder health and avoiding muscular imbalances: weekly
+  pulling ≥ pressing, rear-delt/rotator-cuff work every week, quads ≈ hamstrings,
+  no back-to-back heavy lower or pressing days (4–5 day). These are listed above
+  `SPLITS` in program.js and enforced by `tests/check-balance.js`.
+- Changing the program format: bump `PROGRAM_VERSION` (old programs redo setup).
 
 ## Tech stack
 - A Progressive Web App (PWA): plain HTML, CSS, and JavaScript. No frameworks,
@@ -22,6 +30,8 @@ and weights progress automatically based on history.
 
 ## Commands
 - Run locally: `python -m http.server 8000`, then open http://localhost:8000
+- Check program balance: `node tests/check-balance.js`. Run it after any change
+  to `js/exercises.js` or `js/program.js`; it must pass.
 - Test on iPhone (same Wi-Fi): open `http://<PC's IP>:8000` in Safari
   (find the IP with `ipconfig`). Offline mode only works over HTTPS (GitHub Pages).
 - Deploy: `git push` to `master`. GitHub Pages publishes it to
