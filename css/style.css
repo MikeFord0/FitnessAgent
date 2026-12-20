@@ -37,7 +37,12 @@ main {
 
 .large-title { font-size: 34px; font-weight: 700; margin: 8px 0 16px; }
 .intro { color: var(--text-2); font-size: 17px; margin: -8px 0 8px; }
-.day-label { color: var(--text-2); font-size: 15px; margin: -12px 0 16px; }
+.day-label { color: var(--text-2); font-size: 15px; margin: -12px 0 16px; white-space: pre-line; }
+.block-label {
+  background: rgba(10, 132, 255, 0.15); color: var(--accent);
+  border-radius: 10px; padding: 8px 12px; margin: -8px 0 16px; font-size: 15px;
+}
+.block-label.deload { background: rgba(48, 209, 88, 0.15); color: var(--green); }
 
 .section-header {
   font-size: 13px; font-weight: 400; text-transform: uppercase;
@@ -100,6 +105,7 @@ input:focus { outline: 2px solid var(--accent); }
 .exercise-header { display: flex; justify-content: space-between; align-items: center; }
 .exercise-name { font-size: 17px; font-weight: 600; }
 .exercise-target { font-size: 15px; color: var(--text-2); margin-top: -6px; }
+.exercise-effort { font-size: 13px; color: var(--text-2); margin-top: -6px; font-style: italic; }
 .tag { font-size: 12px; padding: 3px 8px; border-radius: 6px; background: var(--card-2); color: var(--text-2); }
 .tag.main { background: rgba(10, 132, 255, 0.2); color: var(--accent); }
 

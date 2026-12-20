@@ -3,27 +3,97 @@
 
 const PROGRAM_VERSION = 3; // bump when the program format changes (see migrateProgram)
 
-// Sets, reps, and rest (minutes) for each role in a workout, per goal
+// Sets, reps, and rest (minutes) for each role in a workout, per goal.
+// targetMinutes: days add accessories until they reach this length.
+// Evidence notes (see the review in git history / CLAUDE.md):
+// - Heavier loads (fewer reps) favor 1RM strength; growth is similar across
+//   roughly 6-30 reps when sets are hard. Hence low reps for powerlifting,
+//   higher reps for bodybuilding.
+// - Rest > 60-90 s between sets helps growth; longer rests suit heavy compounds.
+// - More weekly sets -> more growth (diminishing returns), so bodybuilding gets
+//   longer days and 4 sets per accessory to reach ~10-20 sets per muscle per week.
 const GOAL_SCHEMES = {
   powerlifting: {
     main:      { sets: 5, reps: 3, rest: 4 },
     secondary: { sets: 3, reps: 6, rest: 3 },
     accessory: { sets: 3, min: 8, max: 12, rest: 2 },
+    targetMinutes: 60,
   },
   powerbuilding: {
     main:      { sets: 4, reps: 5, rest: 3 },
     secondary: { sets: 3, reps: 8, rest: 2.5 },
     accessory: { sets: 3, min: 8, max: 12, rest: 1.5 },
+    targetMinutes: 60,
   },
   bodybuilding: {
     main:      { sets: 4, reps: 8, rest: 2.5 },
     secondary: { sets: 3, reps: 10, rest: 2 },
-    accessory: { sets: 3, min: 10, max: 15, rest: 1.5 },
+    accessory: { sets: 4, min: 10, max: 15, rest: 1.5 },
+    targetMinutes: 75,
   },
 };
 
+// How hard each set should be, as reps left "in the tank" (reps in reserve).
+// Growth increases as sets end closer to failure; strength gains are similar
+// across a wide range, so main lifts stay a bit further from failure.
+const EFFORT = {
+  main: "Leave 2–3 reps in the tank",
+  secondary: "Leave 1–3 reps in the tank",
+  accessory: "Leave 0–2 reps in the tank",
+  deload: "Easy: leave 4+ reps in the tank",
+};
+const PICK_WEIGHT_TIP = "Pick a weight that matches this effort, and adjust after the first set if needed.";
+
+// 4-week blocks. A "week" is one pass through the rotation; it advances when
+// the last day of the rotation is finished. See weekPlan() for the numbers.
+const BLOCK_WEEKS = [
+  { name: "Volume",   note: "More reps at a lighter weight." },
+  { name: "Strength", note: "Your standard sets and reps." },
+  { name: "Heavy",    note: "Fewer reps at a heavier weight." },
+  { name: "Deload",   note: "Half the sets at a lighter weight so you recover. No progression this week." },
+];
+
+function currentWeek(program) {
+  return program.week || 1;
+}
+
+// Deloads: "always" = week 4 of every block; "auto" = skip planned deloads and
+// rely on the automatic 10% drop after two missed sessions. Research hasn't shown
+// that planned deloads improve results (a full week off reduced strength gains),
+// so beginners, who recover quickly, default to "auto".
+function deloadMode(program) {
+  return program.deloads || (program.experience === "beginner" ? "auto" : "always");
+}
+
+function blockLength(program) {
+  return deloadMode(program) === "always" ? 4 : 3;
+}
+
+function weekAfter(program, week) {
+  return (week % blockLength(program)) + 1;
+}
+
+// Sets and reps for a role in a block week. Barbell/compound slots change reps;
+// accessories keep their rep range. Deload: half the sets (min 2).
+// Example (powerbuilding main lift, base 4×5): W1 4×8 · W2 4×5 · W3 5×3 · W4 2×5 at 80%
+function weekPlan(role, scheme, week) {
+  const base = scheme[role];
+  const deload = week === 4;
+
+  if (role === "accessory") return { sets: deload ? 2 : base.sets, deload };
+  if (deload) return { sets: Math.max(2, Math.ceil(base.sets / 2)), reps: base.reps, deload };
+  // Capped at 10 reps: the 1RM formula used to set weights is less accurate above 10
+  if (week === 1) return { sets: base.sets, reps: Math.min(base.reps + 3, 10) };
+  if (week === 3) {
+    return { sets: base.sets + (base.reps >= 5 ? 1 : 0), reps: Math.max(base.reps - 2, 2) };
+  }
+  return { sets: base.sets, reps: base.reps };
+}
+
 // Workout length. Each day adds accessories (in priority order) until it
-// reaches TARGET_MINUTES.min, without going over TARGET_MINUTES.max.
+// reaches its goal's targetMinutes, without going over TARGET_MINUTES.max.
+// Accessories are picked using the standard week (2), so a day's exercises stay
+// the same all block; weeks 1-3 land in the target, deload weeks are shorter.
 const TARGET_MINUTES = { min: 60, max: 90 };
 const WARM_UP_MINUTES = 10;            // includes ramp-up sets
 const SETUP_MINUTES = 1.5;             // moving to and setting up each exercise
@@ -54,9 +124,9 @@ const SPLITS = {
     { name: "Squat Day",    focus: "full", main: "squat",    secondary: ["incline_bench"],
       accessories: ["db_row", "face_pull", "leg_curl", "triceps_pushdown", "lateral_raise", "hanging_leg_raise"] },
     { name: "Bench Day",    focus: "full", main: "bench",    secondary: ["romanian_deadlift"],
-      accessories: ["lat_pulldown", "db_split_squat", "db_rear_delt_fly", "db_curl", "leg_extension", "cable_crunch"] },
+      accessories: ["lat_pulldown", "db_split_squat", "db_rear_delt_fly", "db_curl", "cable_chest_fly", "cable_crunch"] },
     { name: "Deadlift Day", focus: "full", main: "deadlift", secondary: ["ohp"],
-      accessories: ["cable_row", "face_pull", "leg_press", "lateral_raise", "db_hammer_curl", "calf_raise"] },
+      accessories: ["cable_row", "face_pull", "leg_press", "lateral_raise", "leg_curl", "calf_raise"] },
   ],
   // 4 days: upper/lower, alternating
   4: FOUR_DAY_SPLIT,
@@ -130,6 +200,7 @@ function createProgram(answers, unit) {
     goal: answers.goal,
     experience: answers.experience,
     days: answers.days,
+    deloads: answers.experience === "beginner" ? "auto" : "always", // changeable in Settings
     swaps,
     startMaxes,
     lifts: {}, // exercise id -> { weightKg, reps, fails }
@@ -162,7 +233,7 @@ function daySlots(day, scheme) {
 
   for (const slot of allSlots(day).filter((s) => s.role === "accessory")) {
     const extra = exerciseMinutes(slot.role, scheme);
-    if (minutes >= TARGET_MINUTES.min || minutes + extra > TARGET_MINUTES.max) break;
+    if (minutes >= scheme.targetMinutes || minutes + extra > TARGET_MINUTES.max) break;
     slots.push(slot);
     minutes += extra;
   }
@@ -171,13 +242,14 @@ function daySlots(day, scheme) {
 
 // Estimated minutes for one exercise: its sets, the rest between them, and setup.
 // Example (powerlifting squat): 5 sets × 0.75 + 4 rests × 4 + 1.5 setup = 21.25 min.
-function exerciseMinutes(role, scheme) {
-  const { sets, rest } = scheme[role];
+function exerciseMinutes(role, scheme, week = 2) {
+  const sets = weekPlan(role, scheme, week).sets;
+  const rest = scheme[role].rest;
   return sets * SET_MINUTES[role] + (sets - 1) * rest + SETUP_MINUTES;
 }
 
-function workoutMinutes(slots, scheme) {
-  return slots.reduce((total, slot) => total + exerciseMinutes(slot.role, scheme), WARM_UP_MINUTES);
+function workoutMinutes(slots, scheme, week = 2) {
+  return slots.reduce((total, slot) => total + exerciseMinutes(slot.role, scheme, week), WARM_UP_MINUTES);
 }
 
 // The exercise used for a slot, after any swap
@@ -230,8 +302,8 @@ function buildSession(program, unit) {
   return buildDay(program, program.nextDay, unit);
 }
 
-// Any day of the rotation, with today's planned weights (used by the Week tab too)
-function buildDay(program, dayIndex, unit) {
+// Any day of the rotation in a given block week (used by the Week tab too)
+function buildDay(program, dayIndex, unit, week = currentWeek(program)) {
   const day = getSplit(program)[dayIndex];
   const scheme = GOAL_SCHEMES[program.goal];
   const slots = daySlots(day, scheme);
@@ -239,20 +311,36 @@ function buildDay(program, dayIndex, unit) {
   return {
     dayIndex,
     dayName: day.name,
+    week,
     warmUp: WARM_UPS[day.focus],
-    minutes: Math.round(workoutMinutes(slots, scheme) / 5) * 5, // shown as "≈ 65 min"
-    exercises: slots.map((slot) => buildExercise(program, slot, unit)),
+    minutes: Math.round(workoutMinutes(slots, scheme, week) / 5) * 5, // shown as "≈ 65 min"
+    exercises: slots.map((slot) => buildExercise(program, slot, unit, week)),
   };
 }
 
-function buildExercise(program, slot, unit) {
+function buildExercise(program, slot, unit, week = currentWeek(program)) {
   const id = resolveExercise(program, slot.slotId);
   const exercise = EXERCISES[id];
   const scheme = GOAL_SCHEMES[program.goal];
   const state = liftState(program, slot, unit);
   const linear = isLinear(id);
   const range = repRange(slot.role, scheme);
-  const targetReps = linear ? range[0] : Math.min(Math.max(state.reps, range[0]), range[1]);
+  const plan = weekPlan(slot.role, scheme, week);
+
+  // Barbell lifts: the stored weight is for the standard reps (week 2). Other weeks
+  // convert it through estimated 1RM. Example: 225 × 5 -> week 1 (8 reps) 205, week 3 (3 reps) 240.
+  let targetReps;
+  let plannedKg = state.weightKg;
+  if (linear) {
+    const baseReps = scheme[slot.role].reps;
+    targetReps = plan.reps;
+    plannedKg = plan.deload
+      ? state.weightKg * 0.8
+      : weightForReps(estimate1RM(state.weightKg, baseReps), plan.reps);
+    plannedKg = Math.max(roundToPlate(plannedKg, unit), barWeight(unit));
+  } else {
+    targetReps = plan.deload ? range[0] : Math.min(Math.max(state.reps, range[0]), range[1]);
+  }
 
   return {
     id,
@@ -260,15 +348,19 @@ function buildExercise(program, slot, unit) {
     role: slot.role,
     name: exercise.name,
     linear,
+    baseReps: linear ? scheme[slot.role].reps : null,
+    deload: Boolean(plan.deload),
     bodyweight: exercise.equipment === "bodyweight",
     perHand: Boolean(exercise.perHand),
-    plannedKg: state.weightKg,
-    weightKg: state.weightKg,                            // what the user actually lifts
+    plannedKg,
+    weightKg: plannedKg,                    // what the user actually lifts
     targetReps,
-    rest: scheme[slot.role].rest,                        // minutes between sets
+    effort: plan.deload ? EFFORT.deload : EFFORT[slot.role],
+    tip: !plannedKg && exercise.equipment !== "bodyweight" ? PICK_WEIGHT_TIP : "",
+    rest: scheme[slot.role].rest,           // minutes between sets
     repRange: linear ? null : range,
-    reps: Array(scheme[slot.role].sets).fill(targetReps), // reps done per set (editable)
-    done: Array(scheme[slot.role].sets).fill(false),      // sets checked off (shown green)
+    reps: Array(plan.sets).fill(targetReps), // reps done per set (editable)
+    done: Array(plan.sets).fill(false),      // sets checked off (shown green)
   };
 }
 
@@ -284,26 +376,35 @@ function swapExercise(program, session, index, unit) {
   } else {
     program.swaps[current.slotId] = alt;
   }
-  session.exercises[index] = buildExercise(program, { slotId: current.slotId, role: current.role }, unit);
+  session.exercises[index] = buildExercise(program, { slotId: current.slotId, role: current.role }, unit, session.week);
 }
 
-// Applies progressive overload, moves to the next day, and returns a history entry
+// Applies progressive overload (not in a deload week), moves to the next day,
+// starts the next block week after the last day, and returns a history entry
 function finishSession(program, session, unit) {
-  for (const exercise of session.exercises) {
-    const state = program.lifts[exercise.id];
-    if (exercise.linear) {
-      progressLinear(state, exercise, program.experience, unit);
-    } else {
-      progressDouble(state, exercise, unit);
+  const deload = session.week === 4;
+
+  if (!deload) {
+    for (const exercise of session.exercises) {
+      const state = program.lifts[exercise.id];
+      if (exercise.linear) {
+        progressLinear(state, exercise, program.experience, unit);
+      } else {
+        progressDouble(state, exercise, unit);
+      }
     }
   }
 
   program.nextDay = (program.nextDay + 1) % getSplit(program).length;
+  if (program.nextDay === 0) {
+    program.week = weekAfter(program, currentWeek(program));
+  }
 
   return {
     id: Date.now(),
     date: new Date().toISOString(),
     dayName: session.dayName,
+    week: session.week,
     exercises: session.exercises.map((e) => ({
       id: e.id,
       name: e.name,
@@ -316,18 +417,27 @@ function finishSession(program, session, unit) {
 }
 
 // Barbell lifts: hit every set -> add weight. Miss twice in a row -> drop 10%.
-// Example (beginner, lb): squat 225 × 5,5,5,5 -> next time 235.
+// Works on the standard-week weight, so it applies to all block weeks.
+// Example (beginner, lb): squat base 225 × 5 hit -> base 235 (week 3 then plans 250 × 3).
 function progressLinear(state, exercise, experience, unit) {
   const hitAll = exercise.reps.every((r) => r >= exercise.targetReps);
 
+  // If the weight was changed from the plan, convert it back to the standard reps
+  let base = state.weightKg;
+  if (!exercise.baseReps) {
+    base = exercise.weightKg; // workout saved before blocks existed
+  } else if (exercise.weightKg !== exercise.plannedKg) {
+    base = weightForReps(estimate1RM(exercise.weightKg, exercise.targetReps), exercise.baseReps);
+  }
+
   if (hitAll) {
-    state.weightKg = exercise.weightKg + linearIncrement(exercise.id, experience, unit);
+    state.weightKg = base + linearIncrement(exercise.id, experience, unit);
     state.fails = 0;
   } else {
     state.fails += 1;
-    state.weightKg = exercise.weightKg;
+    state.weightKg = base;
     if (state.fails >= 2) {
-      state.weightKg = exercise.weightKg * 0.9;
+      state.weightKg = base * 0.9;
       state.fails = 0;
     }
   }

@@ -136,7 +136,7 @@ setupForm.addEventListener("submit", (event) => {
     const weight = Number(setupForm[`${id}-weight`].value);
     const reps = Number(setupForm[`${id}-reps`].value);
     maxes[id] = weight > 0 && reps >= 1
-      ? { weightKg: toKg(weight, unit), reps: Math.min(reps, 12) }
+      ? { weightKg: toKg(weight, unit), reps: Math.min(reps, 10) }
       : null;
   }
 
@@ -160,6 +160,11 @@ function renderWorkout() {
 
   document.getElementById("day-label").textContent =
     `Day ${session.dayIndex + 1} of ${program.days} · ${session.dayName} · ≈ ${session.minutes} min`;
+
+  const block = BLOCK_WEEKS[session.week - 1];
+  const blockLabel = document.getElementById("block-label");
+  blockLabel.textContent = `Week ${session.week} of ${blockLength(program)} · ${block.name}: ${block.note}`;
+  blockLabel.classList.toggle("deload", session.week === 4);
 
   // Names and numbers here come from the app itself, so innerHTML is safe
   const warmUp = `
@@ -213,6 +218,7 @@ function exerciseCard(exercise, index) {
         <span class="tag ${exercise.role}">${tag}</span>
       </div>
       <div class="exercise-target">Target: ${target}${exercise.bodyweight ? "" : planned} · rest ${formatRest(exercise.rest)}</div>
+      ${exercise.effort ? `<div class="exercise-effort">${exercise.effort}${exercise.tip ? `. ${exercise.tip}` : ""}</div>` : ""}
       ${swapButton}
       ${weightRow}
       <div class="input-row sets-row"><span class="label">Reps</span>${setInputs}</div>
@@ -282,41 +288,46 @@ document.getElementById("finish-button").addEventListener("click", () => {
 });
 
 // ----- Week -----
-// Workouts finished since Monday, then the upcoming days of the rotation.
+// The current block week (one pass through the rotation): days done, days to go,
+// and a collapsed preview of next week.
 function renderWeek() {
   const container = document.getElementById("week");
   container.innerHTML = "";
 
-  const monday = new Date();
-  monday.setHours(0, 0, 0, 0);
-  monday.setDate(monday.getDate() - ((monday.getDay() + 6) % 7));
+  const week = currentWeek(program);
+  const nextWeek = weekAfter(program, week);
+  const split = getSplit(program);
+  const block = BLOCK_WEEKS[week - 1];
 
-  const finished = history.filter((entry) => new Date(entry.date) >= monday).reverse();
-  const remaining = Math.max(program.days - finished.length, 0);
-
-  // Upcoming days in rotation order; if the week is done, preview next week's first day
   const upcoming = [];
-  for (let k = 0; k < Math.max(remaining, 1); k++) {
-    upcoming.push(buildDay(program, (program.nextDay + k) % program.days, unit));
-  }
-  const minutesLeft = remaining ? upcoming.reduce((total, day) => total + day.minutes, 0) : 0;
-  document.getElementById("week-summary").textContent =
-    `${finished.length} of ${program.days} workouts done` + (remaining ? ` · ≈ ${minutesLeft} min to go` : " · week complete 💪");
+  for (let i = program.nextDay; i < program.days; i++) upcoming.push(buildDay(program, i, unit, week));
+  const minutesLeft = upcoming.reduce((total, day) => total + day.minutes, 0);
 
-  if (finished.length) {
+  document.getElementById("week-summary").textContent =
+    `Week ${week} of ${blockLength(program)} · ${block.name}: ${block.note}\n` +
+    `${program.nextDay} of ${program.days} workouts done · ≈ ${minutesLeft} min to go`;
+
+  // Days already done this week, with the date from history when available
+  if (program.nextDay > 0) {
     container.appendChild(sectionHeader("Done"));
     const list = document.createElement("ul");
     list.className = "list";
-    for (const entry of finished) {
-      const item = listItem(entry.dayName, formatDate(entry.date), "✓");
+    for (let i = 0; i < program.nextDay; i++) {
+      const entry = history.find((e) => e.dayName === split[i].name);
+      const item = listItem(split[i].name, entry ? formatDate(entry.date) : "", "✓");
       item.querySelector(".value").classList.add("done");
       list.appendChild(item);
     }
     container.appendChild(list);
   }
 
-  container.appendChild(sectionHeader(remaining ? "Up next" : "Next week starts with"));
+  container.appendChild(sectionHeader("Up next"));
   upcoming.forEach((day, k) => container.appendChild(weekDayCard(day, k === 0)));
+
+  container.appendChild(sectionHeader(`Next week · ${BLOCK_WEEKS[nextWeek - 1].name}`));
+  for (let i = 0; i < program.days; i++) {
+    container.appendChild(weekDayCard(buildDay(program, i, unit, nextWeek), false));
+  }
 }
 
 function sectionHeader(text) {
@@ -364,7 +375,8 @@ function renderHistory() {
     const list = document.createElement("ul");
     list.className = "list";
 
-    const header = listItem(entry.dayName, formatDate(entry.date));
+    const blockWeek = entry.week ? ` · ${BLOCK_WEEKS[entry.week - 1].name} week` : "";
+    const header = listItem(entry.dayName, formatDate(entry.date) + blockWeek);
     header.classList.add("header");
     const deleteButton = document.createElement("button");
     deleteButton.className = "delete";
@@ -406,7 +418,9 @@ function renderProgress() {
     const id = next.id;
 
     // Best estimated 1RM from each session that included this lift (newest first)
+    // Deload weeks are left out: their light weights aren't a strength measure
     const sessions = history
+      .filter((entry) => entry.week !== 4)
       .map((entry) => ({ date: entry.date, lift: entry.exercises.find((e) => e.id === id) }))
       .filter((s) => s.lift && Math.max(...s.lift.reps) > 0)
       .map((s) => ({ ...s, oneRepMax: estimate1RM(s.lift.weightKg, Math.max(...s.lift.reps)) }));
@@ -458,8 +472,24 @@ function renderSettings() {
   const goal = { powerlifting: "Powerlifting", powerbuilding: "Powerlifting + Bodybuilding", bodybuilding: "Bodybuilding" }[program.goal];
   const level = program.experience === "beginner" ? "Beginner" : "Experienced";
   document.getElementById("program-summary").textContent =
-    `${goal} · ${level} · ${program.days} days/week`;
+    `${goal} · ${level} · ${program.days} days/week · block week ${currentWeek(program)} of ${blockLength(program)}`;
+  highlightDeload(deloadMode(program));
+  document.getElementById("deload-hint").textContent = DELOAD_HINTS[deloadMode(program)];
 }
+
+const DELOAD_HINTS = {
+  always: "Week 4 of every block is a lighter week: half the sets at 80%.",
+  auto: "No planned deload weeks. If you miss a lift twice in a row, its weight drops 10% automatically. Research hasn't shown planned deloads improve results.",
+};
+
+const highlightDeload = setupSegmented("deload-picker", "always", (value) => {
+  program.deloads = value;
+  if (value === "auto" && currentWeek(program) === 4) program.week = 1; // skip a pending deload
+  if (session && session.week !== currentWeek(program)) session = null; // rebuild today's workout
+  store.save("program", program);
+  store.save("session", session);
+  renderAll();
+});
 
 document.getElementById("redo-setup-button").addEventListener("click", () => {
   if (!confirm("Start a new setup? Your history is kept, but current weights are recalculated.")) return;
@@ -500,8 +530,8 @@ function start() {
     }
     store.save("program", program);
   }
-  // A workout saved by an older version lacks time estimates; rebuild it
-  if (!program || (session && session.minutes === undefined)) {
+  // A workout saved by an older version lacks time estimates or a block week; rebuild it
+  if (!program || (session && (session.minutes === undefined || session.week === undefined))) {
     session = null;
     store.save("session", session);
   }

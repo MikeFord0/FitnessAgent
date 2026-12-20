@@ -82,14 +82,14 @@
         </div>
 
         <h2 class="section-header">A recent heavy set</h2>
-        <p class="hint outside">Weight × reps (1–12) for each lift. Leave blank if you don't know; it starts at the empty bar.</p>
+        <p class="hint outside">Weight × reps (1–10) for each lift. Leave blank if you don't know; it starts at the empty bar.</p>
         <ul class="list">
           <li>
             <span class="title">Squat</span>
             <span class="lift-fields">
               <input name="squat-weight" type="number" inputmode="decimal" min="0" step="any" class="unit-placeholder">
               ×
-              <input name="squat-reps" type="number" inputmode="numeric" min="1" max="12" placeholder="reps">
+              <input name="squat-reps" type="number" inputmode="numeric" min="1" max="10" placeholder="reps">
             </span>
           </li>
           <li>
@@ -97,7 +97,7 @@
             <span class="lift-fields">
               <input name="bench-weight" type="number" inputmode="decimal" min="0" step="any" class="unit-placeholder">
               ×
-              <input name="bench-reps" type="number" inputmode="numeric" min="1" max="12" placeholder="reps">
+              <input name="bench-reps" type="number" inputmode="numeric" min="1" max="10" placeholder="reps">
             </span>
           </li>
           <li>
@@ -105,7 +105,7 @@
             <span class="lift-fields">
               <input name="deadlift-weight" type="number" inputmode="decimal" min="0" step="any" class="unit-placeholder">
               ×
-              <input name="deadlift-reps" type="number" inputmode="numeric" min="1" max="12" placeholder="reps">
+              <input name="deadlift-reps" type="number" inputmode="numeric" min="1" max="10" placeholder="reps">
             </span>
           </li>
           <li>
@@ -113,7 +113,7 @@
             <span class="lift-fields">
               <input name="ohp-weight" type="number" inputmode="decimal" min="0" step="any" class="unit-placeholder">
               ×
-              <input name="ohp-reps" type="number" inputmode="numeric" min="1" max="12" placeholder="reps">
+              <input name="ohp-reps" type="number" inputmode="numeric" min="1" max="10" placeholder="reps">
             </span>
           </li>
         </ul>
@@ -126,6 +126,7 @@
     <section id="tab-workout" class="tab">
       <h1 class="large-title">Workout</h1>
       <p class="day-label" id="day-label"></p>
+      <p class="block-label" id="block-label"></p>
       <div id="session"></div>
       <button id="finish-button" class="button wide">Finish Workout</button>
     </section>
@@ -163,6 +164,15 @@
 
       <h2 class="section-header">Program</h2>
       <ul class="list"><li><div class="subtitle" id="program-summary"></div></li></ul>
+
+      <h2 class="section-header">Deload weeks</h2>
+      <div class="card">
+        <div class="segmented" id="deload-picker">
+          <button data-value="always">Every block</button>
+          <button data-value="auto">Only when needed</button>
+        </div>
+        <p class="hint" id="deload-hint"></p>
+      </div>
       <button id="redo-setup-button" class="button secondary">Redo Setup</button>
       <button id="erase-button" class="button secondary danger">Erase All Data</button>
     </section>

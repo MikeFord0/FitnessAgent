@@ -19,9 +19,29 @@ and weights progress automatically based on history.
   pulling ≥ pressing, rear-delt/rotator-cuff work every week, quads ≈ hamstrings,
   no back-to-back heavy lower or pressing days (4–5 day). These are listed above
   `SPLITS` in program.js and enforced by `tests/check-balance.js`.
-- Workout length: every day must estimate 60–90 min (`TARGET_MINUTES`). The
+- 4-week blocks (`BLOCK_WEEKS`, `weekPlan()`): Volume (reps +3), Strength
+  (standard), Heavy (reps −2, +1 set), Deload (half sets, 80% weight, no
+  progression). A block week = one pass through the rotation (`program.week`).
+  Barbell weights are stored for the standard reps and converted per week via
+  estimated 1RM. Deload sessions are excluded from Progress charts.
+  Deloads are a setting (`program.deloads`): "always" (week 4, default for
+  experienced) or "auto" (3-week blocks, default for beginners).
+- Workout length: weeks 1–3 must estimate 60–90 min (`TARGET_MINUTES`); deload
+  is shorter on purpose but ≤ 90. The
   estimate = warm-up + sets + rests + setup per exercise; days add accessories
-  in priority order until they reach 60 min. Also enforced by the check script.
+  in priority order until they reach the goal's `targetMinutes` (bodybuilding 75,
+  others 60). Also enforced by the check script.
+
+## Evidence rules (from the Dec 2026 research review; keep changes consistent)
+- Effort: every exercise shows reps-in-reserve (`EFFORT`): main 2–3, secondary
+  1–3, accessories 0–2, deload 4+. Growth needs sets near failure; strength doesn't.
+- Volume: bodybuilding must give chest, back, quads, hams ≥ 10 weekly fractional
+  sets (checked in `tests/check-balance.js`; add new exercises to its `MUSCLES`).
+- Reps used for 1RM math stay ≤ 10 (Epley is unreliable above that): setup heavy
+  set 1–10 reps, Volume week capped at 10.
+- Rests: ≥ 90 s for accessories, 2–4 min for compounds.
+- Planned deloads and the shoulder/balance rules are practice-based, not proven;
+  don't describe them to the user as evidence-based.
 - Programs store `days`, not a copy of the split, so edits to `SPLITS` apply to
   existing programs. Changing the saved format: bump `PROGRAM_VERSION` and add
   an upgrade step in `migrateProgram()` (unmigratable programs redo setup).
