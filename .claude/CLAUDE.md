@@ -1,8 +1,17 @@
 # Project: FitnessAgent
 
 ## Overview
-FitnessAgent is a workout generator, planner, and logger for my iPhone. It creates
-personalized plans and tracks progress over time.
+FitnessAgent is a powerlifting/bodybuilding program app for my iPhone. A setup
+screen builds a program (compound lifts + accessories), each workout is logged,
+and weights progress automatically based on history.
+
+## Training logic (js/program.js)
+- Main lifts: squat, bench, deadlift, OHP. Starting weights come from a recent
+  heavy set via estimated 1RM (Epley), started at 90%.
+- Compounds: hit all target reps → add weight (beginner lower body +10 lb/5 kg,
+  else +5 lb/2.5 kg). Miss twice in a row → drop 10%.
+- Accessories: double progression within a rep range, then add weight.
+- Weights round to plates: 5 lb / 2.5 kg steps.
 
 ## Tech stack
 - A Progressive Web App (PWA): plain HTML, CSS, and JavaScript. No frameworks,
@@ -22,8 +31,12 @@ personalized plans and tracks progress over time.
 ## Architecture
 - `index.html`: all screens; each tab is a `<section class="tab">`
 - `css/style.css`: iOS dark-mode styling (colors in `:root`)
-- `js/store.js`: saving/loading data and unit conversion
-- `js/app.js`: tabs, log, settings
+- `js/store.js`: saving/loading data, unit conversion, plate rounding, 1RM math
+- `js/exercises.js`: exercise library (main / secondary / accessory)
+- `js/program.js`: goal schemes, day splits, building sessions, progression
+- `js/app.js`: setup, workout, history, progress, and settings screens
+- Saved data (localStorage keys): `unit`, `program`, `history`, `session`
+  (the in-progress workout, saved on every input)
 - `sw.js`: service worker for offline use
 - `manifest.json`, `icons/`: Home Screen app name and icon
 

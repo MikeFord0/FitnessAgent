@@ -1,6 +1,37 @@
 // ----- App state -----
-let unit = store.load("unit", "lb");   // display unit: "lb" or "kg"
-let log = store.load("log", []);       // [{ id, date, exercise, sets, reps, weightKg }]
+let unit = store.load("unit", "lb");        // display unit: "lb" or "kg"
+let program = store.load("program", null);  // see createProgram() in program.js
+let history = store.load("history", []);    // finished sessions, newest first
+let session = store.load("session", null);  // today's workout, saved as you type
+
+// ----- Helpers -----
+function formatWeight(kg) {
+  return `${displayWeight(kg, unit)} ${unit}`;
+}
+
+function formatDate(iso) {
+  return new Date(iso).toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric" });
+}
+
+// A grouped-list row: title and subtitle on the left, optional value on the right.
+// Uses textContent so text can never be read as HTML.
+function listItem(title, subtitle, value) {
+  const item = document.createElement("li");
+  item.innerHTML = `<div><div class="title"></div><div class="subtitle"></div></div><div class="value"></div>`;
+  item.querySelector(".title").textContent = title;
+  item.querySelector(".subtitle").textContent = subtitle || "";
+  item.querySelector(".value").textContent = value || "";
+  return item;
+}
+
+let toastTimer;
+function showToast(message) {
+  const toast = document.getElementById("toast");
+  toast.textContent = message;
+  toast.hidden = false;
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => (toast.hidden = true), 2500);
+}
 
 // ----- Tabs -----
 const tabButtons = document.querySelectorAll(".tab-bar button");
@@ -17,76 +48,268 @@ function showTab(name) {
   window.scrollTo(0, 0);
 }
 
-// ----- Log -----
-const logForm = document.getElementById("log-form");
-const logList = document.getElementById("log-list");
+// ----- Segmented pickers -----
+// Highlights the button matching `value` and calls onChange(newValue) on tap.
+// Returns a function to change the highlight from code.
+function setupSegmented(id, value, onChange) {
+  const buttons = document.querySelectorAll(`#${id} button`);
 
-logForm.addEventListener("submit", (event) => {
-  event.preventDefault();
-  const form = new FormData(logForm);
+  function highlight(current) {
+    buttons.forEach((b) => b.classList.toggle("active", b.dataset.value === current));
+  }
 
-  log.unshift({
-    id: Date.now(),
-    date: new Date().toISOString(),
-    exercise: form.get("exercise").trim(),
-    sets: Number(form.get("sets")),
-    reps: Number(form.get("reps")),
-    weightKg: toKg(Number(form.get("weight")) || 0, unit),
+  buttons.forEach((button) => {
+    button.addEventListener("click", () => {
+      highlight(button.dataset.value);
+      onChange(button.dataset.value);
+    });
   });
 
-  store.save("log", log);
-  logForm.reset();
-  renderLog();
+  highlight(value);
+  return highlight;
+}
+
+// ----- Units (picker on both Setup and Settings) -----
+const highlightSetupUnit = setupSegmented("setup-unit", unit, setUnit);
+const highlightSettingsUnit = setupSegmented("unit-picker", unit, setUnit);
+
+function setUnit(value) {
+  unit = value;
+  store.save("unit", unit);
+  highlightSetupUnit(unit);
+  highlightSettingsUnit(unit);
+  document.querySelectorAll(".unit-placeholder").forEach((input) => (input.placeholder = unit));
+  if (program) renderAll();
+}
+
+// ----- Setup -----
+const setupAnswers = { goal: "powerbuilding", experience: "beginner", days: "4" };
+
+const GOAL_HINTS = {
+  powerlifting: "Heavy, low-rep compounds (5×3) and a couple of accessories. Built to raise your squat, bench, and deadlift.",
+  powerbuilding: "Strength-focused compounds (4×5) plus accessories for size. A mix of both.",
+  bodybuilding: "Moderate-weight compounds (4×8) and more accessory work for muscle growth.",
+};
+
+const EXPERIENCE_HINTS = {
+  beginner: "Less than about a year of consistent lifting. Lower-body lifts go up 10 lb (5 kg) per successful session, upper-body 5 lb (2.5 kg).",
+  experienced: "A year or more. All lifts go up 5 lb (2.5 kg) per successful session.",
+};
+
+setupSegmented("setup-goal", setupAnswers.goal, (v) => { setupAnswers.goal = v; renderSetupHints(); });
+setupSegmented("setup-experience", setupAnswers.experience, (v) => { setupAnswers.experience = v; renderSetupHints(); });
+setupSegmented("setup-days", setupAnswers.days, (v) => { setupAnswers.days = v; });
+
+function renderSetupHints() {
+  document.getElementById("goal-hint").textContent = GOAL_HINTS[setupAnswers.goal];
+  document.getElementById("experience-hint").textContent = EXPERIENCE_HINTS[setupAnswers.experience];
+  document.querySelectorAll(".unit-placeholder").forEach((input) => (input.placeholder = unit));
+}
+
+const setupForm = document.getElementById("setup-form");
+
+setupForm.addEventListener("submit", (event) => {
+  event.preventDefault();
+
+  const maxes = {};
+  for (const id of MAIN_LIFTS) {
+    const weight = Number(setupForm[`${id}-weight`].value);
+    const reps = Number(setupForm[`${id}-reps`].value);
+    maxes[id] = weight > 0 && reps >= 1
+      ? { weightKg: toKg(weight, unit), reps: Math.min(reps, 12) }
+      : null;
+  }
+
+  program = createProgram({ ...setupAnswers, days: Number(setupAnswers.days), maxes }, unit);
+  session = null;
+  store.save("program", program);
+  store.save("session", session);
+  start();
+  showToast("Program created 💪");
 });
 
-function renderLog() {
-  logList.innerHTML = "";
+// ----- Workout -----
+const sessionEl = document.getElementById("session");
 
-  for (const entry of log) {
-    const weight = entry.weightKg
-      ? ` @ ${Math.round(fromKg(entry.weightKg, unit) * 10) / 10} ${unit}`
-      : "";
-    const date = new Date(entry.date).toLocaleDateString();
+function renderWorkout() {
+  if (!session) {
+    session = buildSession(program);
+    store.save("session", session);
+  }
 
-    const item = document.createElement("li");
-    item.innerHTML = `
-      <div>
-        <div class="title"></div>
-        <div class="subtitle"></div>
+  document.getElementById("day-label").textContent =
+    `Day ${session.dayIndex + 1} of ${program.split.length} · ${session.dayName}`;
+
+  // Names and numbers here come from the app itself, so innerHTML is safe
+  sessionEl.innerHTML = session.exercises.map(exerciseCard).join("");
+}
+
+function exerciseCard(exercise, index) {
+  const sets = exercise.reps.length;
+  const target = exercise.repRange
+    ? `${sets} × ${exercise.targetReps} (range ${exercise.repRange[0]}–${exercise.repRange[1]})`
+    : `${sets} × ${exercise.targetReps}`;
+  const planned = exercise.plannedKg ? ` @ ${formatWeight(exercise.plannedKg)}` : "";
+  const tag = { main: "Main", secondary: "Compound", accessory: "Accessory" }[exercise.type];
+  const weightValue = exercise.weightKg ? displayWeight(exercise.weightKg, unit) : "";
+
+  const weightRow = exercise.bodyweight ? "" : `
+    <div class="input-row">
+      <span class="label">Weight</span>
+      <input class="weight-input" type="number" inputmode="decimal" min="0" step="any"
+             data-exercise="${index}" data-field="weight" value="${weightValue}" placeholder="Pick">
+      <span>${unit}</span>
+    </div>`;
+
+  const setInputs = exercise.reps.map((reps, set) => `
+    <input class="set-input" type="number" inputmode="numeric" min="0"
+           data-exercise="${index}" data-set="${set}" value="${reps}" aria-label="Set ${set + 1} reps">`).join("");
+
+  return `
+    <div class="card exercise">
+      <div class="exercise-header">
+        <span class="exercise-name">${exercise.name}</span>
+        <span class="tag ${exercise.type}">${tag}</span>
       </div>
-      <button class="delete">Delete</button>`;
-    // textContent (not innerHTML) so typed text can't inject HTML
-    item.querySelector(".title").textContent = entry.exercise;
-    item.querySelector(".subtitle").textContent =
-      `${entry.sets} × ${entry.reps}${weight} · ${date}`;
-    item.querySelector(".delete").addEventListener("click", () => deleteEntry(entry.id));
+      <div class="exercise-target">Target: ${target}${exercise.bodyweight ? "" : planned}</div>
+      ${weightRow}
+      <div class="input-row"><span class="label">Reps</span>${setInputs}</div>
+    </div>`;
+}
 
-    logList.appendChild(item);
+// Save every change right away, so nothing is lost if the app is closed mid-workout
+sessionEl.addEventListener("input", (event) => {
+  const input = event.target;
+  const exercise = session.exercises[input.dataset.exercise];
+  if (!exercise) return;
+
+  const value = Number(input.value) || 0;
+  if (input.dataset.field === "weight") {
+    exercise.weightKg = toKg(value, unit);
+  } else {
+    exercise.reps[input.dataset.set] = value;
+  }
+  store.save("session", session);
+});
+
+document.getElementById("finish-button").addEventListener("click", () => {
+  const entry = finishSession(program, session, unit);
+  history.unshift(entry);
+  session = null;
+
+  store.save("program", program);
+  store.save("history", history);
+  store.save("session", session);
+
+  renderAll();
+  window.scrollTo(0, 0);
+  showToast(`Saved! Next up: ${program.split[program.nextDay].name}`);
+});
+
+// ----- History -----
+function renderHistory() {
+  const container = document.getElementById("history");
+  container.innerHTML = "";
+  document.getElementById("history-empty").hidden = history.length > 0;
+
+  for (const entry of history) {
+    const list = document.createElement("ul");
+    list.className = "list";
+
+    const header = listItem(entry.dayName, formatDate(entry.date));
+    header.classList.add("header");
+    const deleteButton = document.createElement("button");
+    deleteButton.className = "delete";
+    deleteButton.textContent = "Delete";
+    deleteButton.addEventListener("click", () => deleteSession(entry.id));
+    header.querySelector(".value").replaceWith(deleteButton);
+    list.appendChild(header);
+
+    for (const exercise of entry.exercises) {
+      const weight = exercise.weightKg ? `${formatWeight(exercise.weightKg)} × ` : "";
+      const hitAll = exercise.reps.every((r) => r >= exercise.targetReps);
+      list.appendChild(listItem(exercise.name, `${weight}${exercise.reps.join(", ")}`, hitAll ? "✓" : ""));
+    }
+
+    container.appendChild(list);
   }
 }
 
-function deleteEntry(id) {
-  log = log.filter((entry) => entry.id !== id);
-  store.save("log", log);
-  renderLog();
+function deleteSession(id) {
+  if (!confirm("Delete this workout from history? Weight changes it caused are kept.")) return;
+  history = history.filter((entry) => entry.id !== id);
+  store.save("history", history);
+  renderHistory();
+  renderProgress();
 }
 
-// ----- Settings: units -----
-const unitButtons = document.querySelectorAll("#unit-picker button");
+// ----- Progress -----
+// For each main lift: next target, best estimated 1RM vs. at setup, and recent sessions.
+function renderProgress() {
+  const container = document.getElementById("progress");
+  container.innerHTML = "";
+  const scheme = GOAL_SCHEMES[program.goal];
 
-unitButtons.forEach((button) => {
-  button.addEventListener("click", () => {
-    unit = button.dataset.unit;
-    store.save("unit", unit);
-    renderUnits();
-    renderLog();
-  });
+  for (const id of MAIN_LIFTS) {
+    const state = program.lifts[id];
+    if (!state) continue; // e.g. OHP isn't in the 3-day program
+
+    // Best estimated 1RM from each session that included this lift (newest first)
+    const sessions = history
+      .map((entry) => ({ date: entry.date, lift: entry.exercises.find((e) => e.id === id) }))
+      .filter((s) => s.lift && Math.max(...s.lift.reps) > 0)
+      .map((s) => ({ ...s, oneRepMax: estimate1RM(s.lift.weightKg, Math.max(...s.lift.reps)) }));
+
+    // Training sets aren't max efforts, so compare your *best* estimate to setup
+    const startMax = program.startMaxes[id];
+    const bestMax = Math.max(startMax || 0, ...sessions.map((s) => s.oneRepMax));
+    const roundedMax = (kg) => (kg ? `${Math.round(fromKg(kg, unit))} ${unit}` : "–");
+
+    const header = document.createElement("h2");
+    header.className = "section-header";
+    header.textContent = EXERCISES[id].name;
+    container.appendChild(header);
+
+    const list = document.createElement("ul");
+    list.className = "list";
+    list.appendChild(listItem("Next workout", "", `${formatWeight(state.weightKg)} × ${scheme.main.reps}`));
+    list.appendChild(listItem("Best estimated 1RM", "", roundedMax(bestMax)));
+    list.appendChild(listItem("At setup", "", roundedMax(startMax)));
+
+    for (const s of sessions.slice(0, 5)) {
+      list.appendChild(listItem(
+        formatDate(s.date),
+        `${formatWeight(s.lift.weightKg)} × ${s.lift.reps.join(", ")}`,
+        `e1RM ${roundedMax(s.oneRepMax)}`
+      ));
+    }
+
+    container.appendChild(list);
+  }
+}
+
+// ----- Settings -----
+function renderSettings() {
+  const goal = { powerlifting: "Powerlifting", powerbuilding: "Powerlifting + Bodybuilding", bodybuilding: "Bodybuilding" }[program.goal];
+  const level = program.experience === "beginner" ? "Beginner" : "Experienced";
+  document.getElementById("program-summary").textContent =
+    `${goal} · ${level} · ${program.split.length} days/week`;
+}
+
+document.getElementById("redo-setup-button").addEventListener("click", () => {
+  if (!confirm("Start a new setup? Your history is kept, but current weights are recalculated.")) return;
+  program = null;
+  session = null;
+  store.save("program", program);
+  store.save("session", session);
+  start();
 });
 
-function renderUnits() {
-  unitButtons.forEach((b) => b.classList.toggle("active", b.dataset.unit === unit));
-  logForm.weight.placeholder = `Weight (${unit})`;
-}
+document.getElementById("erase-button").addEventListener("click", () => {
+  if (!confirm("Erase your program and all history? This can't be undone.")) return;
+  localStorage.clear();
+  location.reload();
+});
 
 // ----- Offline support -----
 if ("serviceWorker" in navigator) {
@@ -94,5 +317,24 @@ if ("serviceWorker" in navigator) {
 }
 
 // ----- Start -----
-renderUnits();
-renderLog();
+function renderAll() {
+  renderWorkout();
+  renderHistory();
+  renderProgress();
+  renderSettings();
+}
+
+function start() {
+  const needsSetup = !program;
+  document.body.classList.toggle("setup-mode", needsSetup);
+
+  if (needsSetup) {
+    renderSetupHints();
+    showTab("setup");
+  } else {
+    renderAll();
+    showTab("workout");
+  }
+}
+
+start();

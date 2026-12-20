@@ -7,6 +7,7 @@
   --text: #ffffff;
   --text-2: #8e8e93;
   --accent: #0a84ff;
+  --green: #30d158;
   --danger: #ff453a;
 }
 
@@ -35,55 +36,85 @@ main {
 .tab.active { display: block; }
 
 .large-title { font-size: 34px; font-weight: 700; margin: 8px 0 16px; }
+.intro { color: var(--text-2); font-size: 17px; margin: -8px 0 8px; }
+.day-label { color: var(--text-2); font-size: 15px; margin: -12px 0 16px; }
 
 .section-header {
   font-size: 13px; font-weight: 400; text-transform: uppercase;
   color: var(--text-2); margin: 24px 16px 8px;
 }
 
+.hint { color: var(--text-2); font-size: 13px; margin: 10px 4px 0; }
+.hint.outside { margin: -4px 16px 8px; }
+
 .card { background: var(--card); border-radius: 12px; padding: 12px; }
 .card.empty { color: var(--text-2); text-align: center; padding: 32px 12px; }
 
-/* Forms */
-.form { display: flex; flex-direction: column; gap: 10px; }
-.row { display: flex; gap: 10px; }
-.row input { min-width: 0; flex: 1; }
-
+/* Inputs: 17px keeps iOS from zooming in when you tap them */
 input {
   background: var(--card-2); color: var(--text);
   border: none; border-radius: 10px;
-  padding: 12px; font-size: 17px; font-family: inherit;
+  padding: 10px; font-size: 17px; font-family: inherit; text-align: center;
   -webkit-user-select: text; user-select: text;
 }
 input::placeholder { color: var(--text-2); }
 input:focus { outline: 2px solid var(--accent); }
 
+/* Buttons */
 .button {
   background: var(--accent); color: #fff;
   border: none; border-radius: 12px;
   padding: 14px; font-size: 17px; font-weight: 600; font-family: inherit;
 }
 .button:active { opacity: 0.7; }
+.button.wide { width: 100%; margin-top: 24px; }
+.button.secondary { background: var(--card); color: var(--accent); width: 100%; margin-top: 12px; }
+.button.danger { color: var(--danger); }
 
 /* Grouped list, like the iOS Settings app */
-.list { list-style: none; padding: 0; background: var(--card); border-radius: 12px; overflow: hidden; }
-.list:empty { display: none; }
+.list { list-style: none; padding: 0; background: var(--card); border-radius: 12px; overflow: hidden; margin-bottom: 12px; }
 .list li {
-  display: flex; justify-content: space-between; align-items: center;
+  display: flex; justify-content: space-between; align-items: center; gap: 12px;
   padding: 12px 16px; border-bottom: 0.5px solid var(--separator);
 }
 .list li:last-child { border-bottom: none; }
 .list .title { font-size: 17px; }
 .list .subtitle { font-size: 15px; color: var(--text-2); margin-top: 2px; }
+.list .value { font-size: 17px; color: var(--text-2); white-space: nowrap; }
+.list .header .title { font-weight: 600; }
 .list .delete { background: none; border: none; color: var(--danger); font-size: 15px; font-family: inherit; }
+
+.lift-fields { display: flex; align-items: center; gap: 6px; color: var(--text-2); }
+.lift-fields input { width: 76px; }
 
 /* Segmented control */
 .segmented { display: flex; background: var(--card-2); border-radius: 9px; padding: 2px; }
 .segmented button {
   flex: 1; background: none; border: none; color: var(--text);
-  padding: 8px; border-radius: 7px; font-size: 15px; font-family: inherit;
+  padding: 8px 4px; border-radius: 7px; font-size: 15px; font-family: inherit;
 }
 .segmented button.active { background: #636366; font-weight: 600; }
+
+/* Exercise cards on the Workout tab */
+.exercise { margin-bottom: 12px; display: flex; flex-direction: column; gap: 10px; }
+.exercise-header { display: flex; justify-content: space-between; align-items: center; }
+.exercise-name { font-size: 17px; font-weight: 600; }
+.exercise-target { font-size: 15px; color: var(--text-2); margin-top: -6px; }
+.tag { font-size: 12px; padding: 3px 8px; border-radius: 6px; background: var(--card-2); color: var(--text-2); }
+.tag.main { background: rgba(10, 132, 255, 0.2); color: var(--accent); }
+
+.input-row { display: flex; align-items: center; gap: 8px; color: var(--text-2); font-size: 15px; }
+.input-row .label { width: 52px; flex-shrink: 0; }
+.weight-input { width: 110px; }
+.set-input { flex: 1; min-width: 0; padding: 10px 0; }
+
+/* Small pop-up message */
+.toast {
+  position: fixed; left: 50%; transform: translateX(-50%);
+  bottom: calc(env(safe-area-inset-bottom) + 84px);
+  background: rgba(58, 58, 60, 0.95); color: var(--text);
+  padding: 10px 18px; border-radius: 20px; font-size: 15px; white-space: nowrap;
+}
 
 /* Bottom tab bar with frosted-glass blur */
 .tab-bar {
@@ -95,6 +126,7 @@ input:focus { outline: 2px solid var(--accent); }
   backdrop-filter: blur(20px);
   border-top: 0.5px solid var(--separator);
 }
+.setup-mode .tab-bar { display: none; }
 .tab-bar button {
   flex: 1; background: none; border: none;
   color: var(--text-2); font-size: 10px; font-family: inherit;

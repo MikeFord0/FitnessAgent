@@ -19,59 +19,142 @@
 </head>
 <body>
   <main>
-    <!-- Each tab is a <section>; only the active one is shown -->
-    <section id="tab-workout" class="tab active">
-      <h1 class="large-title">Workout</h1>
-      <div class="card empty">
-        <p>Workout generator coming soon.</p>
-      </div>
-    </section>
+    <!-- Setup: shown until a program exists. Buttons in the form are
+         type="button" so tapping them doesn't submit the form. -->
+    <section id="tab-setup" class="tab">
+      <h1 class="large-title">Let's build your program</h1>
+      <p class="intro">A few questions, then FitnessAgent creates a program with progressive overload built in.</p>
 
-    <section id="tab-log" class="tab">
-      <h1 class="large-title">Log</h1>
-
-      <form id="log-form" class="card form">
-        <input name="exercise" placeholder="Exercise (e.g. Bench Press)" required>
-        <div class="row">
-          <input name="sets" type="number" inputmode="numeric" min="1" placeholder="Sets" required>
-          <input name="reps" type="number" inputmode="numeric" min="1" placeholder="Reps" required>
-          <input name="weight" type="number" inputmode="decimal" min="0" step="any" placeholder="Weight">
+      <form id="setup-form">
+        <h2 class="section-header">Goal</h2>
+        <div class="card">
+          <div class="segmented" id="setup-goal">
+            <button type="button" data-value="powerlifting">Powerlifting</button>
+            <button type="button" data-value="powerbuilding">Both</button>
+            <button type="button" data-value="bodybuilding">Bodybuilding</button>
+          </div>
+          <p class="hint" id="goal-hint"></p>
         </div>
-        <button type="submit" class="button">Add Entry</button>
-      </form>
 
-      <h2 class="section-header">History</h2>
-      <ul id="log-list" class="list"></ul>
+        <h2 class="section-header">Experience</h2>
+        <div class="card">
+          <div class="segmented" id="setup-experience">
+            <button type="button" data-value="beginner">Beginner</button>
+            <button type="button" data-value="experienced">Experienced</button>
+          </div>
+          <p class="hint" id="experience-hint"></p>
+        </div>
+
+        <h2 class="section-header">Days per week</h2>
+        <div class="card">
+          <div class="segmented" id="setup-days">
+            <button type="button" data-value="3">3</button>
+            <button type="button" data-value="4">4</button>
+            <button type="button" data-value="5">5</button>
+          </div>
+        </div>
+
+        <h2 class="section-header">Units</h2>
+        <div class="card">
+          <div class="segmented" id="setup-unit">
+            <button type="button" data-value="lb">lb</button>
+            <button type="button" data-value="kg">kg</button>
+          </div>
+        </div>
+
+        <h2 class="section-header">A recent heavy set</h2>
+        <p class="hint outside">Weight × reps (1–12) for each lift. Leave blank if you don't know; it starts at the empty bar.</p>
+        <ul class="list">
+          <li>
+            <span class="title">Squat</span>
+            <span class="lift-fields">
+              <input name="squat-weight" type="number" inputmode="decimal" min="0" step="any" class="unit-placeholder">
+              ×
+              <input name="squat-reps" type="number" inputmode="numeric" min="1" max="12" placeholder="reps">
+            </span>
+          </li>
+          <li>
+            <span class="title">Bench Press</span>
+            <span class="lift-fields">
+              <input name="bench-weight" type="number" inputmode="decimal" min="0" step="any" class="unit-placeholder">
+              ×
+              <input name="bench-reps" type="number" inputmode="numeric" min="1" max="12" placeholder="reps">
+            </span>
+          </li>
+          <li>
+            <span class="title">Deadlift</span>
+            <span class="lift-fields">
+              <input name="deadlift-weight" type="number" inputmode="decimal" min="0" step="any" class="unit-placeholder">
+              ×
+              <input name="deadlift-reps" type="number" inputmode="numeric" min="1" max="12" placeholder="reps">
+            </span>
+          </li>
+          <li>
+            <span class="title">Overhead Press</span>
+            <span class="lift-fields">
+              <input name="ohp-weight" type="number" inputmode="decimal" min="0" step="any" class="unit-placeholder">
+              ×
+              <input name="ohp-reps" type="number" inputmode="numeric" min="1" max="12" placeholder="reps">
+            </span>
+          </li>
+        </ul>
+
+        <button type="submit" class="button wide">Create Program</button>
+      </form>
     </section>
 
+    <!-- Today's workout -->
+    <section id="tab-workout" class="tab">
+      <h1 class="large-title">Workout</h1>
+      <p class="day-label" id="day-label"></p>
+      <div id="session"></div>
+      <button id="finish-button" class="button wide">Finish Workout</button>
+    </section>
+
+    <!-- Finished sessions -->
+    <section id="tab-history" class="tab">
+      <h1 class="large-title">History</h1>
+      <div class="card empty" id="history-empty">No workouts yet. Finish one and it shows up here.</div>
+      <div id="history"></div>
+    </section>
+
+    <!-- Main lift progress -->
     <section id="tab-progress" class="tab">
       <h1 class="large-title">Progress</h1>
-      <div class="card empty">
-        <p>Progress charts coming soon.</p>
-      </div>
+      <div id="progress"></div>
     </section>
 
     <section id="tab-settings" class="tab">
       <h1 class="large-title">Settings</h1>
+
       <h2 class="section-header">Units</h2>
       <div class="card">
         <div class="segmented" id="unit-picker">
-          <button data-unit="lb">lb / mi</button>
-          <button data-unit="kg">kg / km</button>
+          <button data-value="lb">lb / mi</button>
+          <button data-value="kg">kg / km</button>
         </div>
       </div>
+
+      <h2 class="section-header">Program</h2>
+      <ul class="list"><li><div class="subtitle" id="program-summary"></div></li></ul>
+      <button id="redo-setup-button" class="button secondary">Redo Setup</button>
+      <button id="erase-button" class="button secondary danger">Erase All Data</button>
     </section>
   </main>
 
+  <div id="toast" class="toast" hidden></div>
+
   <!-- iOS-style bottom tab bar -->
   <nav class="tab-bar">
-    <button data-tab="workout" class="active"><span class="icon">🏋️</span>Workout</button>
-    <button data-tab="log"><span class="icon">📝</span>Log</button>
+    <button data-tab="workout"><span class="icon">🏋️</span>Workout</button>
+    <button data-tab="history"><span class="icon">📝</span>History</button>
     <button data-tab="progress"><span class="icon">📈</span>Progress</button>
     <button data-tab="settings"><span class="icon">⚙️</span>Settings</button>
   </nav>
 
   <script src="js/store.js"></script>
+  <script src="js/exercises.js"></script>
+  <script src="js/program.js"></script>
   <script src="js/app.js"></script>
 </body>
 </html>
