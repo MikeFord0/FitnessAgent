@@ -1,0 +1,106 @@
+/* iOS dark-mode system colors */
+:root {
+  --bg: #000000;
+  --card: #1c1c1e;
+  --card-2: #2c2c2e;
+  --separator: #38383a;
+  --text: #ffffff;
+  --text-2: #8e8e93;
+  --accent: #0a84ff;
+  --danger: #ff453a;
+}
+
+* { box-sizing: border-box; margin: 0; }
+
+html, body {
+  background: var(--bg);
+  color: var(--text);
+  /* San Francisco, the iPhone system font */
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  -webkit-tap-highlight-color: transparent;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+main {
+  /* Leave room for the notch on top and the tab bar at the bottom */
+  padding: calc(env(safe-area-inset-top) + 12px) 16px
+           calc(env(safe-area-inset-bottom) + 90px);
+  max-width: 600px;
+  margin: 0 auto;
+}
+
+.tab { display: none; }
+.tab.active { display: block; }
+
+.large-title { font-size: 34px; font-weight: 700; margin: 8px 0 16px; }
+
+.section-header {
+  font-size: 13px; font-weight: 400; text-transform: uppercase;
+  color: var(--text-2); margin: 24px 16px 8px;
+}
+
+.card { background: var(--card); border-radius: 12px; padding: 12px; }
+.card.empty { color: var(--text-2); text-align: center; padding: 32px 12px; }
+
+/* Forms */
+.form { display: flex; flex-direction: column; gap: 10px; }
+.row { display: flex; gap: 10px; }
+.row input { min-width: 0; flex: 1; }
+
+input {
+  background: var(--card-2); color: var(--text);
+  border: none; border-radius: 10px;
+  padding: 12px; font-size: 17px; font-family: inherit;
+  -webkit-user-select: text; user-select: text;
+}
+input::placeholder { color: var(--text-2); }
+input:focus { outline: 2px solid var(--accent); }
+
+.button {
+  background: var(--accent); color: #fff;
+  border: none; border-radius: 12px;
+  padding: 14px; font-size: 17px; font-weight: 600; font-family: inherit;
+}
+.button:active { opacity: 0.7; }
+
+/* Grouped list, like the iOS Settings app */
+.list { list-style: none; padding: 0; background: var(--card); border-radius: 12px; overflow: hidden; }
+.list:empty { display: none; }
+.list li {
+  display: flex; justify-content: space-between; align-items: center;
+  padding: 12px 16px; border-bottom: 0.5px solid var(--separator);
+}
+.list li:last-child { border-bottom: none; }
+.list .title { font-size: 17px; }
+.list .subtitle { font-size: 15px; color: var(--text-2); margin-top: 2px; }
+.list .delete { background: none; border: none; color: var(--danger); font-size: 15px; font-family: inherit; }
+
+/* Segmented control */
+.segmented { display: flex; background: var(--card-2); border-radius: 9px; padding: 2px; }
+.segmented button {
+  flex: 1; background: none; border: none; color: var(--text);
+  padding: 8px; border-radius: 7px; font-size: 15px; font-family: inherit;
+}
+.segmented button.active { background: #636366; font-weight: 600; }
+
+/* Bottom tab bar with frosted-glass blur */
+.tab-bar {
+  position: fixed; bottom: 0; left: 0; right: 0;
+  display: flex;
+  padding-bottom: env(safe-area-inset-bottom);
+  background: rgba(22, 22, 24, 0.85);
+  -webkit-backdrop-filter: blur(20px);
+  backdrop-filter: blur(20px);
+  border-top: 0.5px solid var(--separator);
+}
+.tab-bar button {
+  flex: 1; background: none; border: none;
+  color: var(--text-2); font-size: 10px; font-family: inherit;
+  padding: 6px 0 4px;
+  display: flex; flex-direction: column; align-items: center; gap: 2px;
+  filter: grayscale(1); opacity: 0.6;
+}
+.tab-bar button.active { color: var(--accent); filter: none; opacity: 1; }
+.tab-bar .icon { font-size: 22px; }

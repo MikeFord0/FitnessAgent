@@ -1,27 +1,37 @@
 # Project: FitnessAgent
 
 ## Overview
-FitnessAgent is an iOS app that generates, plans, and logs workouts. It creates
+FitnessAgent is a workout generator, planner, and logger for my iPhone. It creates
 personalized plans and tracks progress over time.
 
 ## Tech stack
-- Swift + SwiftUI, built in Xcode.
-- Data stays on the phone: SwiftData (needs iOS 17+). No accounts, server, or sync.
+- A Progressive Web App (PWA): plain HTML, CSS, and JavaScript. No frameworks,
+  no build step, no npm packages.
+- Installed on the iPhone via Safari → Share → Add to Home Screen; must look and
+  feel like a native iOS app.
+- Data stays on the phone in `localStorage` (via `js/store.js`). No accounts or server.
 
 ## Commands
-TODO: fill in once the Xcode project exists.
-- Build/run: open the project in Xcode and press ⌘R
-- Test: ⌘U in Xcode, or `xcodebuild test -scheme FitnessAgent -destination 'platform=iOS Simulator,name=iPhone 16'`
+- Run locally: `python -m http.server 8000`, then open http://localhost:8000
+- Test on iPhone (same Wi-Fi): open `http://<PC's IP>:8000` in Safari
+  (find the IP with `ipconfig`). Offline mode only works over HTTPS (GitHub Pages).
 
 ## Architecture
-TODO: list the main folders once they exist (e.g. Models/, Views/, Services/).
+- `index.html`: all screens; each tab is a `<section class="tab">`
+- `css/style.css`: iOS dark-mode styling (colors in `:root`)
+- `js/store.js`: saving/loading data and unit conversion
+- `js/app.js`: tabs, log, settings
+- `sw.js`: service worker for offline use
+- `manifest.json`, `icons/`: Home Screen app name and icon
 
 ## Conventions
-- Keep code as simple and readable as possible. Prefer plain SwiftUI and Apple
-  frameworks over third-party libraries.
-- Modern look and feel, dark mode as the default color scheme.
-- Units: store weights in kg and distances in km internally; convert to the
-  user's chosen display unit (lb/mi or kg/km) only in the UI.
+- Keep code as simple and readable as possible.
+- Look and feel of a native iOS app, dark mode: system font, iOS system colors,
+  large titles, grouped lists, bottom tab bar, respect safe areas.
+- Units: store weights in kg and distances in km; convert to the user's
+  chosen display unit (lb/mi or kg/km) only when displaying.
+- When adding or renaming a file, add it to `FILES` in `sw.js` and bump `CACHE_VERSION`.
+- Insert user-typed text with `textContent`, never `innerHTML`.
 
 ## Workflow
 - This folder is the git repo for the app.
