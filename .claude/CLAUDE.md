@@ -50,7 +50,8 @@ and weights progress automatically based on history.
 - `js/exercises.js`: exercise library (main / secondary / accessory)
 - `js/program.js`: goal schemes, day splits, building sessions, progression
 - `js/chart.js`: SVG line chart of estimated 1RM (Progress tab)
-- `js/app.js`: setup, workout, history, progress, and settings screens
+- `js/app.js`: setup, workout (sets checked off turn green), week, history,
+  progress, and settings screens
 - Saved data (localStorage keys): `unit`, `program`, `history`, `session`
   (the in-progress workout, saved on every input)
 - `sw.js`: service worker for offline use

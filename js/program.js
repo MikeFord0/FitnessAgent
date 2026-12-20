@@ -227,12 +227,17 @@ function barWeight(unit) {
 
 // Today's workout: the next day in the rotation
 function buildSession(program, unit) {
-  const day = getSplit(program)[program.nextDay];
+  return buildDay(program, program.nextDay, unit);
+}
+
+// Any day of the rotation, with today's planned weights (used by the Week tab too)
+function buildDay(program, dayIndex, unit) {
+  const day = getSplit(program)[dayIndex];
   const scheme = GOAL_SCHEMES[program.goal];
   const slots = daySlots(day, scheme);
 
   return {
-    dayIndex: program.nextDay,
+    dayIndex,
     dayName: day.name,
     warmUp: WARM_UPS[day.focus],
     minutes: Math.round(workoutMinutes(slots, scheme) / 5) * 5, // shown as "≈ 65 min"
@@ -263,6 +268,7 @@ function buildExercise(program, slot, unit) {
     rest: scheme[slot.role].rest,                        // minutes between sets
     repRange: linear ? null : range,
     reps: Array(scheme[slot.role].sets).fill(targetReps), // reps done per set (editable)
+    done: Array(scheme[slot.role].sets).fill(false),      // sets checked off (shown green)
   };
 }
 

@@ -130,6 +130,13 @@
       <button id="finish-button" class="button wide">Finish Workout</button>
     </section>
 
+    <!-- This week: done and upcoming workouts -->
+    <section id="tab-week" class="tab">
+      <h1 class="large-title">This Week</h1>
+      <p class="day-label" id="week-summary"></p>
+      <div id="week"></div>
+    </section>
+
     <!-- Finished sessions -->
     <section id="tab-history" class="tab">
       <h1 class="large-title">History</h1>
@@ -166,6 +173,7 @@
   <!-- iOS-style bottom tab bar -->
   <nav class="tab-bar">
     <button data-tab="workout"><span class="icon">🏋️</span>Workout</button>
+    <button data-tab="week"><span class="icon">📅</span>Week</button>
     <button data-tab="history"><span class="icon">📝</span>History</button>
     <button data-tab="progress"><span class="icon">📈</span>Progress</button>
     <button data-tab="settings"><span class="icon">⚙️</span>Settings</button>

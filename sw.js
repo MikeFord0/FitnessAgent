@@ -1,7 +1,7 @@
 // Service worker: caches the app's files so it opens without internet.
 // Bump CACHE_VERSION whenever you change any file listed below,
 // otherwise phones keep showing the old version.
-const CACHE_VERSION = "v7";
+const CACHE_VERSION = "v8";
 
 const FILES = [
   "./",

@@ -196,12 +196,18 @@ function exerciseCard(exercise, index) {
       <span>${unit}${exercise.perHand ? " each" : ""}</span>
     </div>`;
 
+  // Each set: reps input with a ✓ button under it; checked sets turn green
+  const done = exercise.done || [];
   const setInputs = exercise.reps.map((reps, set) => `
-    <input class="set-input" type="number" inputmode="numeric" min="0"
-           data-exercise="${index}" data-set="${set}" value="${reps}" aria-label="Set ${set + 1} reps">`).join("");
+    <div class="set${done[set] ? " done" : ""}">
+      <input class="set-input" type="number" inputmode="numeric" min="0"
+             data-exercise="${index}" data-set="${set}" value="${reps}" aria-label="Set ${set + 1} reps">
+      <button class="set-check" data-exercise="${index}" data-check="${set}" aria-label="Set ${set + 1} done">✓</button>
+    </div>`).join("");
+  const allDone = exercise.reps.every((r, set) => done[set]);
 
   return `
-    <div class="card exercise">
+    <div class="card exercise${allDone ? " complete" : ""}">
       <div class="exercise-header">
         <span class="exercise-name">${exercise.name}</span>
         <span class="tag ${exercise.role}">${tag}</span>
@@ -209,7 +215,7 @@ function exerciseCard(exercise, index) {
       <div class="exercise-target">Target: ${target}${exercise.bodyweight ? "" : planned} · rest ${formatRest(exercise.rest)}</div>
       ${swapButton}
       ${weightRow}
-      <div class="input-row"><span class="label">Reps</span>${setInputs}</div>
+      <div class="input-row sets-row"><span class="label">Reps</span>${setInputs}</div>
     </div>`;
 }
 
@@ -230,6 +236,19 @@ sessionEl.addEventListener("input", (event) => {
 
 // Swap an exercise to its dumbbell (or other) alternative; remembered from now on
 sessionEl.addEventListener("click", (event) => {
+  // ✓ button: toggle the set done/not done (no re-render, so typing isn't interrupted)
+  const check = event.target.closest("[data-check]");
+  if (check) {
+    const exercise = session.exercises[check.dataset.exercise];
+    exercise.done = exercise.done || exercise.reps.map(() => false);
+    exercise.done[check.dataset.check] = !exercise.done[check.dataset.check];
+    store.save("session", session);
+
+    check.closest(".set").classList.toggle("done", exercise.done[check.dataset.check]);
+    check.closest(".exercise").classList.toggle("complete", exercise.done.every(Boolean));
+    return;
+  }
+
   const button = event.target.closest("[data-swap]");
   if (!button) return;
 
@@ -238,9 +257,17 @@ sessionEl.addEventListener("click", (event) => {
   store.save("session", session);
   renderWorkout();
   renderProgress();
+  renderWeek();
 });
 
 document.getElementById("finish-button").addEventListener("click", () => {
+  const unchecked = session.exercises.reduce(
+    (count, e) => count + e.reps.filter((r, set) => !(e.done || [])[set]).length, 0);
+  if (unchecked > 0 &&
+      !confirm(`${unchecked} set${unchecked === 1 ? " isn't" : "s aren't"} checked off. Finish anyway? The reps you entered are saved.`)) {
+    return;
+  }
+
   const entry = finishSession(program, session, unit);
   history.unshift(entry);
   session = null;
@@ -253,6 +280,79 @@ document.getElementById("finish-button").addEventListener("click", () => {
   window.scrollTo(0, 0);
   showToast(`Saved! Next up: ${getSplit(program)[program.nextDay].name}`);
 });
+
+// ----- Week -----
+// Workouts finished since Monday, then the upcoming days of the rotation.
+function renderWeek() {
+  const container = document.getElementById("week");
+  container.innerHTML = "";
+
+  const monday = new Date();
+  monday.setHours(0, 0, 0, 0);
+  monday.setDate(monday.getDate() - ((monday.getDay() + 6) % 7));
+
+  const finished = history.filter((entry) => new Date(entry.date) >= monday).reverse();
+  const remaining = Math.max(program.days - finished.length, 0);
+
+  // Upcoming days in rotation order; if the week is done, preview next week's first day
+  const upcoming = [];
+  for (let k = 0; k < Math.max(remaining, 1); k++) {
+    upcoming.push(buildDay(program, (program.nextDay + k) % program.days, unit));
+  }
+  const minutesLeft = remaining ? upcoming.reduce((total, day) => total + day.minutes, 0) : 0;
+  document.getElementById("week-summary").textContent =
+    `${finished.length} of ${program.days} workouts done` + (remaining ? ` · ≈ ${minutesLeft} min to go` : " · week complete 💪");
+
+  if (finished.length) {
+    container.appendChild(sectionHeader("Done"));
+    const list = document.createElement("ul");
+    list.className = "list";
+    for (const entry of finished) {
+      const item = listItem(entry.dayName, formatDate(entry.date), "✓");
+      item.querySelector(".value").classList.add("done");
+      list.appendChild(item);
+    }
+    container.appendChild(list);
+  }
+
+  container.appendChild(sectionHeader(remaining ? "Up next" : "Next week starts with"));
+  upcoming.forEach((day, k) => container.appendChild(weekDayCard(day, k === 0)));
+}
+
+function sectionHeader(text) {
+  const header = document.createElement("h2");
+  header.className = "section-header";
+  header.textContent = text;
+  return header;
+}
+
+// A collapsible card: day name and time; tap to see the exercises
+function weekDayCard(day, isNext) {
+  const card = document.createElement("details");
+  card.className = "card week-day";
+  card.open = isNext;
+  card.innerHTML = `
+    <summary>
+      <span><span class="exercise-name"></span>${isNext ? ' <span class="tag main">Next</span>' : ""}</span>
+      <span class="week-minutes"></span>
+    </summary>`;
+  card.querySelector(".exercise-name").textContent = day.dayName;
+  card.querySelector(".week-minutes").textContent = `≈ ${day.minutes} min`;
+
+  for (const exercise of day.exercises) {
+    let weight = "";
+    if (!exercise.bodyweight) {
+      weight = exercise.plannedKg ? ` @ ${formatWeight(exercise.plannedKg, exercise.perHand)}` : " · pick weight";
+    }
+    const row = document.createElement("div");
+    row.className = "week-row";
+    row.innerHTML = `<span></span><span class="week-detail"></span>`;
+    row.children[0].textContent = exercise.name;
+    row.children[1].textContent = `${exercise.reps.length} × ${exercise.targetReps}${weight}`;
+    card.appendChild(row);
+  }
+  return card;
+}
 
 // ----- History -----
 function renderHistory() {
@@ -289,6 +389,7 @@ function deleteSession(id) {
   store.save("history", history);
   renderHistory();
   renderProgress();
+  renderWeek();
 }
 
 // ----- Progress -----
@@ -383,6 +484,7 @@ if ("serviceWorker" in navigator) {
 // ----- Start -----
 function renderAll() {
   renderWorkout();
+  renderWeek();
   renderHistory();
   renderProgress();
   renderSettings();
