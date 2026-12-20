@@ -15,6 +15,9 @@ personalized plans and tracks progress over time.
 - Run locally: `python -m http.server 8000`, then open http://localhost:8000
 - Test on iPhone (same Wi-Fi): open `http://<PC's IP>:8000` in Safari
   (find the IP with `ipconfig`). Offline mode only works over HTTPS (GitHub Pages).
+- Deploy: `git push` to `master`. GitHub Pages publishes it to
+  https://mikeford0.github.io/FitnessAgent/ in about a minute.
+  Bump `CACHE_VERSION` in `sw.js` first, or installed phones keep the old version.
 
 ## Architecture
 - `index.html`: all screens; each tab is a `<section class="tab">`
