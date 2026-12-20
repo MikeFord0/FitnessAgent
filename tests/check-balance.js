@@ -36,6 +36,7 @@ for (const [id, exercise] of Object.entries(EXERCISES)) {
 
 const VARIANTS = {
   barbell: { equipment: "barbell", shoulders: "no" },
+  mixed: { equipment: "mixed", shoulders: "no" },
   dumbbells: { equipment: "dumbbells", shoulders: "no" },
   shoulders: { equipment: "barbell", shoulders: "yes" },
 };

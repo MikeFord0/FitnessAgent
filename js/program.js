@@ -82,13 +82,15 @@ function createProgram(answers, unit) {
   }
 
   // Swaps: slot exercise id -> exercise actually used
+  // "dumbbells": every exercise that has an alternative
+  // "mixed": barbell main lifts, dumbbell compound variations (secondary slots)
   const swaps = {};
-  if (answers.equipment === "dumbbells") {
-    for (const day of split) {
-      for (const slot of daySlots(day, scheme)) {
-        const alt = EXERCISES[slot.slotId].alt;
-        if (alt) swaps[slot.slotId] = alt;
-      }
+  for (const day of split) {
+    for (const slot of daySlots(day, scheme)) {
+      const alt = EXERCISES[slot.slotId].alt;
+      const swap = answers.equipment === "dumbbells" ||
+                   (answers.equipment === "mixed" && slot.role === "secondary");
+      if (alt && swap) swaps[slot.slotId] = alt;
     }
   }
   if (answers.shoulders === "yes") {

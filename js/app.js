@@ -100,6 +100,7 @@ setupSegmented("setup-goal", setupAnswers.goal, (v) => { setupAnswers.goal = v; 
 setupSegmented("setup-experience", setupAnswers.experience, (v) => { setupAnswers.experience = v; renderSetupHints(); });
 const EQUIPMENT_HINTS = {
   barbell: "Barbell squat, bench, deadlift, and press. You can swap any exercise to dumbbells during a workout.",
+  mixed: "Barbell for the main lifts; dumbbells for the compound variations like incline press, rows, split squats, and RDLs.",
   dumbbells: "Uses dumbbell versions wherever there's a good one. Single-arm and single-leg work also evens out left/right differences.",
 };
 
