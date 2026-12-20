@@ -9,6 +9,11 @@ function formatWeight(kg, perHand) {
   return `${displayWeight(kg, unit)} ${unit}${perHand ? " each" : ""}`;
 }
 
+// Rest in minutes -> "90 sec" or "3 min"
+function formatRest(minutes) {
+  return minutes < 2 ? `${minutes * 60} sec` : `${minutes} min`;
+}
+
 function formatDate(iso) {
   return new Date(iso).toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric" });
 }
@@ -154,7 +159,7 @@ function renderWorkout() {
   }
 
   document.getElementById("day-label").textContent =
-    `Day ${session.dayIndex + 1} of ${program.split.length} · ${session.dayName}`;
+    `Day ${session.dayIndex + 1} of ${program.days} · ${session.dayName} · ≈ ${session.minutes} min`;
 
   // Names and numbers here come from the app itself, so innerHTML is safe
   const warmUp = `
@@ -201,7 +206,7 @@ function exerciseCard(exercise, index) {
         <span class="exercise-name">${exercise.name}</span>
         <span class="tag ${exercise.role}">${tag}</span>
       </div>
-      <div class="exercise-target">Target: ${target}${exercise.bodyweight ? "" : planned}</div>
+      <div class="exercise-target">Target: ${target}${exercise.bodyweight ? "" : planned} · rest ${formatRest(exercise.rest)}</div>
       ${swapButton}
       ${weightRow}
       <div class="input-row"><span class="label">Reps</span>${setInputs}</div>
@@ -246,7 +251,7 @@ document.getElementById("finish-button").addEventListener("click", () => {
 
   renderAll();
   window.scrollTo(0, 0);
-  showToast(`Saved! Next up: ${program.split[program.nextDay].name}`);
+  showToast(`Saved! Next up: ${getSplit(program)[program.nextDay].name}`);
 });
 
 // ----- History -----
@@ -293,7 +298,7 @@ function renderProgress() {
   container.innerHTML = "";
 
   // The main lift of each training day (after swaps, e.g. DB Bench Press)
-  const mainSlots = program.split.filter((day) => day.main).map((day) => ({ slotId: day.main, role: "main" }));
+  const mainSlots = getSplit(program).filter((day) => day.main).map((day) => ({ slotId: day.main, role: "main" }));
 
   for (const slot of mainSlots) {
     const next = buildExercise(program, slot, unit);
@@ -352,7 +357,7 @@ function renderSettings() {
   const goal = { powerlifting: "Powerlifting", powerbuilding: "Powerlifting + Bodybuilding", bodybuilding: "Bodybuilding" }[program.goal];
   const level = program.experience === "beginner" ? "Beginner" : "Experienced";
   document.getElementById("program-summary").textContent =
-    `${goal} · ${level} · ${program.split.length} days/week`;
+    `${goal} · ${level} · ${program.days} days/week`;
 }
 
 document.getElementById("redo-setup-button").addEventListener("click", () => {
@@ -384,13 +389,19 @@ function renderAll() {
 }
 
 function start() {
-  // Programs from an older app version can't be read; set up again (history is kept)
+  // Upgrade programs saved by an older app version; if that's not possible,
+  // set up again (history is kept)
   if (program && program.version !== PROGRAM_VERSION) {
-    program = null;
-    session = null;
+    program = migrateProgram(program);
+    if (!program) {
+      setTimeout(() => showToast("The app was updated. Please set up your program again."), 300);
+    }
     store.save("program", program);
+  }
+  // A workout saved by an older version lacks time estimates; rebuild it
+  if (!program || (session && session.minutes === undefined)) {
+    session = null;
     store.save("session", session);
-    setTimeout(() => showToast("The app was updated. Please set up your program again."), 300);
   }
 
   const needsSetup = !program;

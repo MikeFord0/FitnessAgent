@@ -49,8 +49,9 @@ for (const goal of Object.keys(GOAL_SCHEMES)) {
       const scheme = GOAL_SCHEMES[goal];
       const sets = {};
       const dayInfo = [];
+      const allMinutes = [];
 
-      for (const day of program.split) {
+      for (const day of getSplit(program)) {
         const slots = daySlots(day, scheme);
         const ids = slots.map((s) => resolveExercise(program, s.slotId));
         const patterns = ids.map((id) => EXERCISES[id].pattern);
@@ -61,6 +62,11 @@ for (const goal of Object.keys(GOAL_SCHEMES)) {
 
         const presses = patterns.some((p) => PUSH.includes(p));
         const pulls = patterns.some((p) => PULL.includes(p));
+        const minutes = workoutMinutes(slots, scheme);
+        check(minutes >= TARGET_MINUTES.min && minutes <= TARGET_MINUTES.max,
+          `${label} ${day.name}: ${Math.round(minutes)} min, outside ${TARGET_MINUTES.min}-${TARGET_MINUTES.max}`);
+        allMinutes.push(minutes);
+
         check(new Set(ids).size === ids.length, `${label} ${day.name}: same exercise twice`);
         check(!presses || pulls, `${label} ${day.name}: pressing without any pulling`);
         dayInfo.push({ presses, lowerMain: Boolean(day.main && EXERCISES[day.main].lower) });
@@ -80,13 +86,13 @@ for (const goal of Object.keys(GOAL_SCHEMES)) {
       if (days >= 4) {
         dayInfo.forEach((today, i) => {
           const next = dayInfo[(i + 1) % dayInfo.length];
-          const names = `${program.split[i].name} -> ${program.split[(i + 1) % days].name}`;
+          const names = `${getSplit(program)[i].name} -> ${getSplit(program)[(i + 1) % days].name}`;
           check(!(today.lowerMain && next.lowerMain), `${label}: heavy lower body two days in a row (${names})`);
           check(!(today.presses && next.presses), `${label}: pressing two days in a row (${names})`);
         });
       }
 
-      if (variant === "barbell") rows.push({ program: `${goal} ${days}-day`, "pull:push": `${pull}:${push}`, "quad:ham": `${quad}:${ham}`, "rear-delt": sets["rear-delt"] || 0 });
+      if (variant === "barbell") rows.push({ program: `${goal} ${days}-day`, "pull:push": `${pull}:${push}`, "quad:ham": `${quad}:${ham}`, "rear-delt": sets["rear-delt"] || 0, minutes: allMinutes.map(Math.round).join(" / ") });
     }
   }
 }

@@ -19,7 +19,12 @@ and weights progress automatically based on history.
   pulling ≥ pressing, rear-delt/rotator-cuff work every week, quads ≈ hamstrings,
   no back-to-back heavy lower or pressing days (4–5 day). These are listed above
   `SPLITS` in program.js and enforced by `tests/check-balance.js`.
-- Changing the program format: bump `PROGRAM_VERSION` (old programs redo setup).
+- Workout length: every day must estimate 60–90 min (`TARGET_MINUTES`). The
+  estimate = warm-up + sets + rests + setup per exercise; days add accessories
+  in priority order until they reach 60 min. Also enforced by the check script.
+- Programs store `days`, not a copy of the split, so edits to `SPLITS` apply to
+  existing programs. Changing the saved format: bump `PROGRAM_VERSION` and add
+  an upgrade step in `migrateProgram()` (unmigratable programs redo setup).
 
 ## Tech stack
 - A Progressive Web App (PWA): plain HTML, CSS, and JavaScript. No frameworks,

@@ -1,59 +1,87 @@
 // Builds a program from the setup answers and applies progressive overload.
 // Uses EXERCISES from exercises.js and the weight math in store.js.
 
-const PROGRAM_VERSION = 2; // bump when the program format changes
+const PROGRAM_VERSION = 3; // bump when the program format changes (see migrateProgram)
 
-// Sets and reps for each role in a workout, per goal
+// Sets, reps, and rest (minutes) for each role in a workout, per goal
 const GOAL_SCHEMES = {
   powerlifting: {
-    main:      { sets: 5, reps: 3 },
-    secondary: { sets: 3, reps: 6 },
-    accessory: { sets: 3, min: 8, max: 12 },
-    accessoryCount: 2,
+    main:      { sets: 5, reps: 3, rest: 4 },
+    secondary: { sets: 3, reps: 6, rest: 3 },
+    accessory: { sets: 3, min: 8, max: 12, rest: 2 },
   },
   powerbuilding: {
-    main:      { sets: 4, reps: 5 },
-    secondary: { sets: 3, reps: 8 },
-    accessory: { sets: 3, min: 8, max: 12 },
-    accessoryCount: 3,
+    main:      { sets: 4, reps: 5, rest: 3 },
+    secondary: { sets: 3, reps: 8, rest: 2.5 },
+    accessory: { sets: 3, min: 8, max: 12, rest: 1.5 },
   },
   bodybuilding: {
-    main:      { sets: 4, reps: 8 },
-    secondary: { sets: 3, reps: 10 },
-    accessory: { sets: 3, min: 10, max: 15 },
-    accessoryCount: 4,
+    main:      { sets: 4, reps: 8, rest: 2.5 },
+    secondary: { sets: 3, reps: 10, rest: 2 },
+    accessory: { sets: 3, min: 10, max: 15, rest: 1.5 },
   },
 };
+
+// Workout length. Each day adds accessories (in priority order) until it
+// reaches TARGET_MINUTES.min, without going over TARGET_MINUTES.max.
+const TARGET_MINUTES = { min: 60, max: 90 };
+const WARM_UP_MINUTES = 10;            // includes ramp-up sets
+const SETUP_MINUTES = 1.5;             // moving to and setting up each exercise
+const SET_MINUTES = { main: 0.75, secondary: 0.5, accessory: 0.5 }; // doing one set
 
 // Training-day rotations. Balance rules (checked by tests/check-balance.js):
 // - Weekly pulling sets >= pressing sets, every pressing day also has pulling,
 //   and rear-delt / rotator-cuff work every week, to keep shoulders healthy.
 // - Quads and hamstrings get similar volume.
 // - 4-5 days: no lower-body main lifts or pressing on back-to-back days.
-// - Accessories are in priority order. Goals use the first 2-4, so the most
-//   important balancing work (usually pulling) comes first.
+// - Every day takes 60-90 minutes.
+// - Accessories are in priority order, and a day uses as many as fit its time,
+//   so the most important balancing work (usually pulling) comes first.
 const FOUR_DAY_SPLIT = [
-  { name: "Squat Day",    focus: "lower", main: "squat",    secondary: ["romanian_deadlift"], accessories: ["db_split_squat", "leg_curl", "calf_raise", "hanging_leg_raise"] },
-  { name: "Bench Day",    focus: "upper", main: "bench",    secondary: ["barbell_row"],       accessories: ["face_pull", "lat_pulldown", "triceps_pushdown", "lateral_raise"] },
-  { name: "Deadlift Day", focus: "lower", main: "deadlift", secondary: ["front_squat"],       accessories: ["leg_press", "back_extension", "calf_raise", "hanging_leg_raise"] },
-  { name: "Press Day",    focus: "upper", main: "ohp",      secondary: ["incline_bench"],     accessories: ["cable_row", "db_rear_delt_fly", "db_curl", "cable_external_rotation"] },
+  { name: "Squat Day",    focus: "lower", main: "squat",    secondary: ["romanian_deadlift"],
+    accessories: ["db_split_squat", "leg_curl", "leg_extension", "calf_raise", "hanging_leg_raise", "cable_crunch"] },
+  { name: "Bench Day",    focus: "upper", main: "bench",    secondary: ["barbell_row"],
+    accessories: ["face_pull", "lat_pulldown", "triceps_pushdown", "lateral_raise", "cable_chest_fly", "db_hammer_curl"] },
+  { name: "Deadlift Day", focus: "lower", main: "deadlift", secondary: ["front_squat"],
+    accessories: ["leg_press", "back_extension", "leg_curl", "calf_raise", "hanging_leg_raise", "cable_crunch"] },
+  { name: "Press Day",    focus: "upper", main: "ohp",      secondary: ["incline_bench"],
+    accessories: ["cable_row", "db_rear_delt_fly", "db_curl", "cable_external_rotation", "triceps_pushdown", "lateral_raise"] },
 ];
 
 const SPLITS = {
   // 3 days: full body, meant for every other day (e.g. Mon/Wed/Fri)
   3: [
-    { name: "Squat Day",    focus: "full", main: "squat",    secondary: ["incline_bench"],     accessories: ["db_row", "face_pull", "leg_curl", "triceps_pushdown"] },
-    { name: "Bench Day",    focus: "full", main: "bench",    secondary: ["romanian_deadlift"], accessories: ["lat_pulldown", "db_split_squat", "db_rear_delt_fly", "db_curl"] },
-    { name: "Deadlift Day", focus: "full", main: "deadlift", secondary: ["ohp"],               accessories: ["cable_row", "face_pull", "leg_press", "lateral_raise"] },
+    { name: "Squat Day",    focus: "full", main: "squat",    secondary: ["incline_bench"],
+      accessories: ["db_row", "face_pull", "leg_curl", "triceps_pushdown", "lateral_raise", "hanging_leg_raise"] },
+    { name: "Bench Day",    focus: "full", main: "bench",    secondary: ["romanian_deadlift"],
+      accessories: ["lat_pulldown", "db_split_squat", "db_rear_delt_fly", "db_curl", "leg_extension", "cable_crunch"] },
+    { name: "Deadlift Day", focus: "full", main: "deadlift", secondary: ["ohp"],
+      accessories: ["cable_row", "face_pull", "leg_press", "lateral_raise", "db_hammer_curl", "calf_raise"] },
   ],
   // 4 days: upper/lower, alternating
   4: FOUR_DAY_SPLIT,
   // 5 days: adds a pressing-free back and arms day before the next squat day
   5: [
     ...FOUR_DAY_SPLIT,
-    { name: "Back & Arms", focus: "upper", main: null, secondary: ["chest_supported_row", "lat_pulldown"], accessories: ["db_curl", "triceps_pushdown", "face_pull", "lateral_raise"] },
+    { name: "Back & Arms", focus: "upper", main: null, secondary: ["chest_supported_row", "lat_pulldown"],
+      accessories: ["db_curl", "triceps_pushdown", "face_pull", "lateral_raise", "db_hammer_curl", "cable_crunch"] },
   ],
 };
+
+function getSplit(program) {
+  return SPLITS[program.days];
+}
+
+// Upgrade a program saved by an older version. Returns null if it can't be.
+function migrateProgram(program) {
+  if (program.version === 2) {
+    // v2 stored a copy of the split; v3 looks it up from SPLITS by day count
+    program.days = program.split.length;
+    delete program.split;
+    program.version = 3;
+  }
+  return program.version === PROGRAM_VERSION ? program : null;
+}
 
 // Easier on the shoulders: dumbbells and a neutral grip let the joint move naturally
 const SHOULDER_FRIENDLY_SWAPS = {
@@ -86,7 +114,7 @@ function createProgram(answers, unit) {
   // "mixed": barbell main lifts, dumbbell compound variations (secondary slots)
   const swaps = {};
   for (const day of split) {
-    for (const slot of daySlots(day, scheme)) {
+    for (const slot of allSlots(day)) {
       const alt = EXERCISES[slot.slotId].alt;
       const swap = answers.equipment === "dumbbells" ||
                    (answers.equipment === "mixed" && slot.role === "secondary");
@@ -101,7 +129,7 @@ function createProgram(answers, unit) {
     version: PROGRAM_VERSION,
     goal: answers.goal,
     experience: answers.experience,
-    split,
+    days: answers.days,
     swaps,
     startMaxes,
     lifts: {}, // exercise id -> { weightKg, reps, fails }
@@ -116,13 +144,40 @@ function createProgram(answers, unit) {
   return program;
 }
 
-// The exercises in a day, each with its role: main, secondary, or accessory
-function daySlots(day, scheme) {
+// Every exercise a day could include, each with its role: main, secondary, or accessory
+function allSlots(day) {
   return [
     ...(day.main ? [{ slotId: day.main, role: "main" }] : []),
     ...day.secondary.map((id) => ({ slotId: id, role: "secondary" })),
-    ...day.accessories.slice(0, scheme.accessoryCount).map((id) => ({ slotId: id, role: "accessory" })),
+    ...day.accessories.map((id) => ({ slotId: id, role: "accessory" })),
   ];
+}
+
+// The exercises a day actually uses: main and secondary lifts, then accessories
+// in priority order until the workout reaches the target length.
+// Example (powerlifting): 10 warm-up + 21 squat + 9 RDL = 40 min -> add 3 accessories -> 61 min.
+function daySlots(day, scheme) {
+  const slots = allSlots(day).filter((slot) => slot.role !== "accessory");
+  let minutes = workoutMinutes(slots, scheme);
+
+  for (const slot of allSlots(day).filter((s) => s.role === "accessory")) {
+    const extra = exerciseMinutes(slot.role, scheme);
+    if (minutes >= TARGET_MINUTES.min || minutes + extra > TARGET_MINUTES.max) break;
+    slots.push(slot);
+    minutes += extra;
+  }
+  return slots;
+}
+
+// Estimated minutes for one exercise: its sets, the rest between them, and setup.
+// Example (powerlifting squat): 5 sets × 0.75 + 4 rests × 4 + 1.5 setup = 21.25 min.
+function exerciseMinutes(role, scheme) {
+  const { sets, rest } = scheme[role];
+  return sets * SET_MINUTES[role] + (sets - 1) * rest + SETUP_MINUTES;
+}
+
+function workoutMinutes(slots, scheme) {
+  return slots.reduce((total, slot) => total + exerciseMinutes(slot.role, scheme), WARM_UP_MINUTES);
 }
 
 // The exercise used for a slot, after any swap
@@ -172,14 +227,16 @@ function barWeight(unit) {
 
 // Today's workout: the next day in the rotation
 function buildSession(program, unit) {
-  const day = program.split[program.nextDay];
+  const day = getSplit(program)[program.nextDay];
   const scheme = GOAL_SCHEMES[program.goal];
+  const slots = daySlots(day, scheme);
 
   return {
     dayIndex: program.nextDay,
     dayName: day.name,
     warmUp: WARM_UPS[day.focus],
-    exercises: daySlots(day, scheme).map((slot) => buildExercise(program, slot, unit)),
+    minutes: Math.round(workoutMinutes(slots, scheme) / 5) * 5, // shown as "≈ 65 min"
+    exercises: slots.map((slot) => buildExercise(program, slot, unit)),
   };
 }
 
@@ -203,6 +260,7 @@ function buildExercise(program, slot, unit) {
     plannedKg: state.weightKg,
     weightKg: state.weightKg,                            // what the user actually lifts
     targetReps,
+    rest: scheme[slot.role].rest,                        // minutes between sets
     repRange: linear ? null : range,
     reps: Array(scheme[slot.role].sets).fill(targetReps), // reps done per set (editable)
   };
@@ -234,7 +292,7 @@ function finishSession(program, session, unit) {
     }
   }
 
-  program.nextDay = (program.nextDay + 1) % program.split.length;
+  program.nextDay = (program.nextDay + 1) % getSplit(program).length;
 
   return {
     id: Date.now(),

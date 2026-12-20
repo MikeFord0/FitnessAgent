@@ -39,10 +39,15 @@ const EXERCISES = {
   lateral_raise:         { name: "DB Lateral Raise",                pattern: "side-delt", equipment: "dumbbell", perHand: true },
   db_curl:               { name: "DB Curl",                         pattern: "biceps",    equipment: "dumbbell", perHand: true },
   db_overhead_extension: { name: "DB Overhead Triceps Extension",   pattern: "triceps",   equipment: "dumbbell" },
+  db_hammer_curl:        { name: "DB Hammer Curl",                  pattern: "biceps",    equipment: "dumbbell", perHand: true },
+  db_fly:                { name: "DB Chest Fly",                    pattern: "push-h",    equipment: "dumbbell", perHand: true },
 
   // Cables, machines, bodyweight
   leg_press:               { name: "Leg Press",               pattern: "quad",      equipment: "machine", lower: true, alt: "db_walking_lunge" },
   leg_curl:                { name: "Leg Curl",                pattern: "ham",       equipment: "machine", lower: true },
+  leg_extension:           { name: "Leg Extension",           pattern: "quad",      equipment: "machine", lower: true },
+  cable_crunch:            { name: "Cable Crunch",            pattern: "core",      equipment: "cable" },
+  cable_chest_fly:         { name: "Cable Chest Fly",         pattern: "push-h",    equipment: "cable", alt: "db_fly" },
   calf_raise:              { name: "Standing Calf Raise",     pattern: "calf",      equipment: "machine" },
   back_extension:          { name: "Back Extension",          pattern: "ham",       equipment: "bodyweight" },
   hanging_leg_raise:       { name: "Hanging Leg Raise",       pattern: "core",      equipment: "bodyweight" },
