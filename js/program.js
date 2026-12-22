@@ -359,9 +359,31 @@ function buildExercise(program, slot, unit, week = currentWeek(program)) {
     tip: !plannedKg && exercise.equipment !== "bodyweight" ? PICK_WEIGHT_TIP : "",
     rest: scheme[slot.role].rest,           // minutes between sets
     repRange: linear ? null : range,
+    weights: Array(plan.sets).fill(plannedKg), // weight of each set (editable)
     reps: Array(plan.sets).fill(targetReps), // reps done per set (editable)
     done: Array(plan.sets).fill(false),      // sets checked off (shown green)
   };
+}
+
+// Weight of each set. Workouts saved before per-set weights used one weight for all sets.
+function setWeights(exercise) {
+  return exercise.weights || exercise.reps.map(() => exercise.weightKg);
+}
+
+// Did every set hit the target reps at the working weight? The working weight is the
+// "all sets" weight, or higher if every set was heavier. A lighter set counts as a miss.
+// Example: target 185 × 5. 185×5, 185×5, 175×5 -> missed, so 185 is repeated.
+function judgeSets(exercise) {
+  const weights = setWeights(exercise);
+  const workingKg = Math.max(exercise.weightKg, Math.min(...weights));
+  const hitAll = exercise.reps.every((r, set) => r >= exercise.targetReps && weights[set] >= workingKg - 0.01);
+  return { workingKg, hitAll };
+}
+
+// Best estimated 1RM among the sets of a logged exercise
+function bestSet1RM(exercise) {
+  const weights = setWeights(exercise);
+  return Math.max(0, ...exercise.reps.map((r, set) => (r > 0 ? estimate1RM(weights[set], r) : 0)));
 }
 
 // Switch a session exercise to its alternative, or back. Remembered for future workouts.
@@ -409,6 +431,7 @@ function finishSession(program, session, unit) {
       id: e.id,
       name: e.name,
       weightKg: e.weightKg,
+      weights: setWeights(e),
       perHand: e.perHand,
       reps: e.reps,
       targetReps: e.targetReps,
@@ -420,14 +443,14 @@ function finishSession(program, session, unit) {
 // Works on the standard-week weight, so it applies to all block weeks.
 // Example (beginner, lb): squat base 225 × 5 hit -> base 235 (week 3 then plans 250 × 3).
 function progressLinear(state, exercise, experience, unit) {
-  const hitAll = exercise.reps.every((r) => r >= exercise.targetReps);
+  const { workingKg, hitAll } = judgeSets(exercise);
 
   // If the weight was changed from the plan, convert it back to the standard reps
   let base = state.weightKg;
   if (!exercise.baseReps) {
-    base = exercise.weightKg; // workout saved before blocks existed
-  } else if (exercise.weightKg !== exercise.plannedKg) {
-    base = weightForReps(estimate1RM(exercise.weightKg, exercise.targetReps), exercise.baseReps);
+    base = workingKg; // workout saved before blocks existed
+  } else if (workingKg !== exercise.plannedKg) {
+    base = weightForReps(estimate1RM(workingKg, exercise.targetReps), exercise.baseReps);
   }
 
   if (hitAll) {
@@ -457,16 +480,15 @@ function linearIncrement(id, experience, unit) {
 // Example (8–12): 50 lb × 12,12,12 -> next time 55 lb × 8.
 function progressDouble(state, exercise, unit) {
   const [min, max] = exercise.repRange;
-  state.weightKg = exercise.weightKg;
+  const { workingKg, hitAll } = judgeSets(exercise);
+  state.weightKg = workingKg;
   state.reps = exercise.targetReps;
-
-  const hitAll = exercise.reps.every((r) => r >= exercise.targetReps);
   if (!hitAll) return;
 
   if (exercise.targetReps < max) {
     state.reps = exercise.targetReps + 1;
-  } else if (!exercise.bodyweight && exercise.weightKg > 0) {
-    state.weightKg = roundToPlate(exercise.weightKg + toKg(unit === "lb" ? 5 : 2.5, unit), unit);
+  } else if (!exercise.bodyweight && workingKg > 0) {
+    state.weightKg = roundToPlate(workingKg + toKg(unit === "lb" ? 5 : 2.5, unit), unit);
     state.reps = min;
   }
 }

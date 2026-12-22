@@ -13,6 +13,9 @@ and weights progress automatically based on history.
 - Everything else (dumbbell, cable, machine): double progression within a rep
   range, then add weight.
 - Weights round to plates: 5 lb / 2.5 kg steps.
+- Each set has its own weight (`exercise.weights`; older saves lack it, so always
+  read via `setWeights()`). Progression uses `judgeSets()`: a set lighter than the
+  working weight counts as a miss. Progress uses the best set's e1RM.
 - Every barbell/cable exercise has a dumbbell `alt` with the same movement
   pattern; swaps are stored in `program.swaps` and offered on the Workout screen.
 - Balance rules for shoulder health and avoiding muscular imbalances: weekly

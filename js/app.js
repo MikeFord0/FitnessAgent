@@ -9,6 +9,18 @@ function formatWeight(kg, perHand) {
   return `${displayWeight(kg, unit)} ${unit}${perHand ? " each" : ""}`;
 }
 
+// A logged exercise's sets: "185 lb × 5, 5, 5", or per set when weights differ:
+// "185×5, 185×5, 175×5 lb"
+function formatSets(exercise) {
+  const weights = setWeights(exercise);
+  if (!weights.some((w) => w > 0)) return exercise.reps.join(", ");
+  if (weights.every((w) => w === weights[0])) {
+    return `${formatWeight(weights[0], exercise.perHand)} × ${exercise.reps.join(", ")}`;
+  }
+  const sets = exercise.reps.map((r, set) => `${displayWeight(weights[set], unit)}×${r}`).join(", ");
+  return `${sets} ${unit}${exercise.perHand ? " each" : ""}`;
+}
+
 // Rest in minutes -> "90 sec" or "3 min"
 function formatRest(minutes) {
   return minutes < 2 ? `${minutes * 60} sec` : `${minutes} min`;
@@ -193,18 +205,23 @@ function exerciseCard(exercise, index) {
     ? `<button class="swap" data-swap="${index}">⇄ Use ${EQUIPMENT_NAMES[swapTo.equipment]}</button>`
     : "";
 
+  // "All sets" weight; each set also has its own weight box under it
   const weightRow = exercise.bodyweight ? "" : `
     <div class="input-row">
-      <span class="label">Weight</span>
+      <span class="label">All sets</span>
       <input class="weight-input" type="number" inputmode="decimal" min="0" step="any"
              data-exercise="${index}" data-field="weight" value="${weightValue}" placeholder="Pick">
       <span>${unit}${exercise.perHand ? " each" : ""}</span>
     </div>`;
 
-  // Each set: reps input with a ✓ button under it; checked sets turn green
+  // Each set: weight and reps inputs with a ✓ button under them; checked sets turn green
   const done = exercise.done || [];
+  const weights = setWeights(exercise);
   const setInputs = exercise.reps.map((reps, set) => `
     <div class="set${done[set] ? " done" : ""}">
+      ${exercise.bodyweight ? "" : `<input class="set-input set-weight" type="number" inputmode="decimal" min="0" step="any"
+             data-exercise="${index}" data-field="set-weight" data-set="${set}"
+             value="${weights[set] ? displayWeight(weights[set], unit) : ""}" aria-label="Set ${set + 1} weight">`}
       <input class="set-input" type="number" inputmode="numeric" min="0"
              data-exercise="${index}" data-set="${set}" value="${reps}" aria-label="Set ${set + 1} reps">
       <button class="set-check" data-exercise="${index}" data-check="${set}" aria-label="Set ${set + 1} done">✓</button>
@@ -221,7 +238,9 @@ function exerciseCard(exercise, index) {
       ${exercise.effort ? `<div class="exercise-effort">${exercise.effort}${exercise.tip ? `. ${exercise.tip}` : ""}</div>` : ""}
       ${swapButton}
       ${weightRow}
-      <div class="input-row sets-row"><span class="label">Reps</span>${setInputs}</div>
+      <div class="input-row sets-row">
+        <span class="label set-labels">${exercise.bodyweight ? "" : `<span>${unit}</span>`}<span>Reps</span></span>${setInputs}
+      </div>
     </div>`;
 }
 
@@ -233,7 +252,13 @@ sessionEl.addEventListener("input", (event) => {
 
   const value = Number(input.value) || 0;
   if (input.dataset.field === "weight") {
+    // The "all sets" box fills every set's weight box
     exercise.weightKg = toKg(value, unit);
+    exercise.weights = exercise.reps.map(() => exercise.weightKg);
+    input.closest(".exercise").querySelectorAll(".set-weight").forEach((box) => { box.value = input.value; });
+  } else if (input.dataset.field === "set-weight") {
+    exercise.weights = setWeights(exercise);
+    exercise.weights[input.dataset.set] = toKg(value, unit);
   } else {
     exercise.reps[input.dataset.set] = value;
   }
@@ -386,9 +411,7 @@ function renderHistory() {
     list.appendChild(header);
 
     for (const exercise of entry.exercises) {
-      const weight = exercise.weightKg ? `${formatWeight(exercise.weightKg, exercise.perHand)} × ` : "";
-      const hitAll = exercise.reps.every((r) => r >= exercise.targetReps);
-      list.appendChild(listItem(exercise.name, `${weight}${exercise.reps.join(", ")}`, hitAll ? "✓" : ""));
+      list.appendChild(listItem(exercise.name, formatSets(exercise), judgeSets(exercise).hitAll ? "✓" : ""));
     }
 
     container.appendChild(list);
@@ -423,7 +446,7 @@ function renderProgress() {
       .filter((entry) => entry.week !== 4)
       .map((entry) => ({ date: entry.date, lift: entry.exercises.find((e) => e.id === id) }))
       .filter((s) => s.lift && Math.max(...s.lift.reps) > 0)
-      .map((s) => ({ ...s, oneRepMax: estimate1RM(s.lift.weightKg, Math.max(...s.lift.reps)) }));
+      .map((s) => ({ ...s, oneRepMax: bestSet1RM(s.lift) })); // best set
 
     // Training sets aren't max efforts, so compare your *best* estimate to setup
     const startMax = program.startMaxes[id]; // only barbell main lifts have one
@@ -439,7 +462,7 @@ function renderProgress() {
     const chartPoints = sessions.map((s) => ({
       date: s.date,
       kg: s.oneRepMax,
-      label: `${formatDate(s.date)} · ${formatWeight(s.lift.weightKg, next.perHand)} × ${s.lift.reps.join(", ")}`,
+      label: `${formatDate(s.date)} · ${formatSets(s.lift)}`,
     })).reverse();
     if (startMax) {
       chartPoints.unshift({ date: program.createdAt, kg: startMax, label: "At setup (from your heavy set)", isSetup: true });
@@ -458,7 +481,7 @@ function renderProgress() {
     for (const s of sessions.slice(0, 5)) {
       list.appendChild(listItem(
         formatDate(s.date),
-        `${formatWeight(s.lift.weightKg, next.perHand)} × ${s.lift.reps.join(", ")}`,
+        formatSets(s.lift),
         `e1RM ${roundedMax(s.oneRepMax)}`
       ));
     }

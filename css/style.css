@@ -117,7 +117,8 @@ input:focus { outline: 2px solid var(--accent); }
 
 /* Sets: reps input with a ✓ button under it; done sets turn green */
 .sets-row { align-items: flex-start; }
-.sets-row .label { padding-top: 10px; }
+.set-labels { display: flex; flex-direction: column; gap: 6px; align-self: flex-start; }
+.set-labels span { line-height: 41px; } /* matches an input's height */
 .set { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 6px; }
 .set-check {
   background: var(--card-2); color: var(--text-2);
@@ -150,6 +151,7 @@ input:focus { outline: 2px solid var(--accent); }
 .input-row .label { width: 52px; flex-shrink: 0; }
 .weight-input { width: 110px; }
 .set-input { flex: 1; min-width: 0; padding: 10px 0; }
+.set-weight { color: var(--text-2); }
 
 /* Progress chart */
 .chart { margin-bottom: 12px; }
