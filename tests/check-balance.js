@@ -53,7 +53,7 @@ const MUSCLES = {
   leg_curl: { hams: 1 }, seated_leg_curl: { hams: 1 }, back_extension: { hams: 0.5, glutes: 0.5 },
   bench: { chest: 1, triceps: 0.5, shoulders: 0.5 }, db_bench: { chest: 1, triceps: 0.5, shoulders: 0.5 },
   incline_bench: { chest: 1, triceps: 0.5, shoulders: 0.5 }, db_incline_press: { chest: 1, triceps: 0.5, shoulders: 0.5 },
-  cable_chest_fly: { chest: 1 }, db_fly: { chest: 1 }, close_grip_bench: { chest: 1, triceps: 0.5, shoulders: 0.5 },
+  cable_chest_fly: { chest: 1 }, db_fly: { chest: 1 }, paused_bench: { chest: 1, triceps: 0.5, shoulders: 0.5 },
   ohp: { shoulders: 1, triceps: 0.5 }, db_shoulder_press: { shoulders: 1, triceps: 0.5 },
   barbell_row: { back: 1, biceps: 0.5 }, db_row: { back: 1, biceps: 0.5 },
   chest_supported_row: { back: 1, biceps: 0.5 }, cable_row: { back: 1, biceps: 0.5 }, lat_pulldown: { back: 1, biceps: 0.5 },

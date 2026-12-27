@@ -143,7 +143,7 @@ const ROTATION = [
     accessories: ["leg_press", ["seated_leg_curl", "leg_curl"], "back_extension",
                   ["seated_calf_raise", "calf_raise"], ["ab_wheel", "hanging_leg_raise"]] },
   { name: "Push B", focus: "upper", main: "ohp", light: true,
-    secondary: [["close_grip_bench", "db_bench"]], // a 2nd bench-pattern session each cycle
+    secondary: [["paused_bench", "db_bench"]], // a 2nd bench session each cycle (regular grip, easier on wrists)
     accessories: ["reverse_pec_deck", ["lateral_raise", "cable_lateral_raise"], ["overhead_cable_extension", "triceps_pushdown"],
                   ["db_fly", "cable_chest_fly"], "db_external_rotation"] },
   { name: "Pull B", focus: "upper", main: null, light: true,

@@ -22,7 +22,7 @@ const EXERCISES = {
   front_squat:       { name: "Front Squat",         pattern: "quad",   equipment: "barbell", lower: true, parent: "squat",    ratio: 0.75, alt: "db_split_squat" },
   romanian_deadlift: { name: "Romanian Deadlift",   pattern: "ham",    equipment: "barbell", lower: true, parent: "deadlift", ratio: 0.6,  alt: "db_rdl" },
   incline_bench:     { name: "Incline Bench Press", pattern: "push-h", equipment: "barbell", parent: "bench", ratio: 0.75, alt: "db_incline_press" },
-  close_grip_bench:  { name: "Close-Grip Bench Press", pattern: "push-h", equipment: "barbell", parent: "bench", ratio: 0.85, alt: "db_bench" },
+  paused_bench:      { name: "Paused Bench (1 s on chest)", pattern: "push-h", equipment: "barbell", parent: "bench", ratio: 0.9, alt: "db_bench" },
   barbell_row:       { name: "Barbell Row",         pattern: "pull-h", equipment: "barbell", parent: "bench", ratio: 0.7,  alt: "db_row" },
 
   // Dumbbell (single-arm and single-leg work also evens out left/right differences)
