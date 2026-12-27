@@ -100,7 +100,7 @@ function setUnit(value) {
 }
 
 // ----- Setup -----
-const setupAnswers = { goal: "powerbuilding", experience: "beginner", days: "4", equipment: "barbell", shoulders: "no" };
+const setupAnswers = { goal: "powerbuilding", experience: "beginner", equipment: "barbell", shoulders: "no" };
 
 const GOAL_HINTS = {
   powerlifting: "Heavy, low-rep compounds (5×3) and a couple of accessories. Built to raise your squat, bench, and deadlift.",
@@ -126,7 +126,6 @@ const SHOULDER_HINTS = {
   yes: "Pressing uses dumbbells and a neutral grip, which let your shoulder move naturally. Stop any exercise that hurts, and see a professional for ongoing pain.",
 };
 
-setupSegmented("setup-days", setupAnswers.days, (v) => { setupAnswers.days = v; });
 setupSegmented("setup-equipment", setupAnswers.equipment, (v) => { setupAnswers.equipment = v; renderSetupHints(); });
 setupSegmented("setup-shoulders", setupAnswers.shoulders, (v) => { setupAnswers.shoulders = v; renderSetupHints(); });
 
@@ -152,7 +151,7 @@ setupForm.addEventListener("submit", (event) => {
       : null;
   }
 
-  program = createProgram({ ...setupAnswers, days: Number(setupAnswers.days), maxes }, unit);
+  program = createProgram({ ...setupAnswers, maxes }, unit);
   session = null;
   store.save("program", program);
   store.save("session", session);
@@ -171,11 +170,11 @@ function renderWorkout() {
   }
 
   document.getElementById("day-label").textContent =
-    `Day ${session.dayIndex + 1} of ${program.days} · ${session.dayName} · ≈ ${session.minutes} min`;
+    `Workout ${session.dayIndex + 1} of ${getSplit().length} · ${session.dayName} · ≈ ${session.minutes} min`;
 
   const block = BLOCK_WEEKS[session.week - 1];
   const blockLabel = document.getElementById("block-label");
-  blockLabel.textContent = `Week ${session.week} of ${blockLength(program)} · ${block.name}: ${block.note}`;
+  blockLabel.textContent = `Cycle ${session.week} of ${blockLength(program)} · ${block.name}: ${block.note}`;
   blockLabel.classList.toggle("deload", session.week === 4);
 
   // Names and numbers here come from the app itself, so innerHTML is safe
@@ -198,10 +197,10 @@ function exerciseCard(exercise, index) {
   const tag = { main: "Main", secondary: "Compound", accessory: "Accessory" }[exercise.role];
   const weightValue = exercise.weightKg ? displayWeight(exercise.weightKg, unit) : "";
 
-  // Swap button: to the alternative, or back to the original
-  const slot = EXERCISES[exercise.slotId];
-  const swapTo = exercise.id === exercise.slotId ? EXERCISES[slot.alt] : slot;
-  const swapButton = slot.alt
+  // Swap button: to this block's variation's alternative, or back
+  const variant = EXERCISES[slotVariant(program, exercise.slotId)];
+  const swapTo = (program.swaps || {})[exercise.slotId] ? variant : EXERCISES[variant.alt];
+  const swapButton = variant.alt
     ? `<button class="swap" data-swap="${index}">⇄ Use ${EQUIPMENT_NAMES[swapTo.equipment]}</button>`
     : "";
 
@@ -312,9 +311,9 @@ document.getElementById("finish-button").addEventListener("click", () => {
   showToast(`Saved! Next up: ${getSplit(program)[program.nextDay].name}`);
 });
 
-// ----- Week -----
-// The current block week (one pass through the rotation): days done, days to go,
-// and a collapsed preview of next week.
+// ----- Cycle (the "week" tab) -----
+// The current cycle (one pass through the rotation; called "week" in the code):
+// workouts done, workouts to go, and a collapsed preview of the next cycle.
 function renderWeek() {
   const container = document.getElementById("week");
   container.innerHTML = "";
@@ -325,12 +324,12 @@ function renderWeek() {
   const block = BLOCK_WEEKS[week - 1];
 
   const upcoming = [];
-  for (let i = program.nextDay; i < program.days; i++) upcoming.push(buildDay(program, i, unit, week));
+  for (let i = program.nextDay; i < split.length; i++) upcoming.push(buildDay(program, i, unit, week));
   const minutesLeft = upcoming.reduce((total, day) => total + day.minutes, 0);
 
   document.getElementById("week-summary").textContent =
-    `Week ${week} of ${blockLength(program)} · ${block.name}: ${block.note}\n` +
-    `${program.nextDay} of ${program.days} workouts done · ≈ ${minutesLeft} min to go`;
+    `Cycle ${week} of ${blockLength(program)} · ${block.name}: ${block.note}\n` +
+    `${program.nextDay} of ${split.length} workouts done · ≈ ${minutesLeft} min to go`;
 
   // Days already done this week, with the date from history when available
   if (program.nextDay > 0) {
@@ -349,9 +348,11 @@ function renderWeek() {
   container.appendChild(sectionHeader("Up next"));
   upcoming.forEach((day, k) => container.appendChild(weekDayCard(day, k === 0)));
 
-  container.appendChild(sectionHeader(`Next week · ${BLOCK_WEEKS[nextWeek - 1].name}`));
-  for (let i = 0; i < program.days; i++) {
-    container.appendChild(weekDayCard(buildDay(program, i, unit, nextWeek), false));
+  const nextHeader = nextWeek === 1 ? "Next block · new exercise variations" : "Next cycle";
+  container.appendChild(sectionHeader(`${nextHeader} · ${BLOCK_WEEKS[nextWeek - 1].name}`));
+  const nextProgram = nextWeek === 1 ? { ...program, block: (program.block || 1) + 1, lifts: { ...program.lifts } } : program;
+  for (let i = 0; i < split.length; i++) {
+    container.appendChild(weekDayCard(buildDay(nextProgram, i, unit, nextWeek), false));
   }
 }
 
@@ -400,7 +401,7 @@ function renderHistory() {
     const list = document.createElement("ul");
     list.className = "list";
 
-    const blockWeek = entry.week ? ` · ${BLOCK_WEEKS[entry.week - 1].name} week` : "";
+    const blockWeek = entry.week ? ` · ${BLOCK_WEEKS[entry.week - 1].name} cycle` : "";
     const header = listItem(entry.dayName, formatDate(entry.date) + blockWeek);
     header.classList.add("header");
     const deleteButton = document.createElement("button");
@@ -495,19 +496,22 @@ function renderSettings() {
   const goal = { powerlifting: "Powerlifting", powerbuilding: "Powerlifting + Bodybuilding", bodybuilding: "Bodybuilding" }[program.goal];
   const level = program.experience === "beginner" ? "Beginner" : "Experienced";
   document.getElementById("program-summary").textContent =
-    `${goal} · ${level} · ${program.days} days/week · block week ${currentWeek(program)} of ${blockLength(program)}`;
+    `${goal} · ${level} · block ${program.block || 1}, cycle ${currentWeek(program)} of ${blockLength(program)}`;
   highlightDeload(deloadMode(program));
   document.getElementById("deload-hint").textContent = DELOAD_HINTS[deloadMode(program)];
 }
 
 const DELOAD_HINTS = {
-  always: "Week 4 of every block is a lighter week: half the sets at 80%.",
+  always: "Cycle 4 of every block is a lighter one: half the sets at 80%.",
   auto: "No planned deload weeks. If you miss a lift twice in a row, its weight drops 10% automatically. Research hasn't shown planned deloads improve results.",
 };
 
 const highlightDeload = setupSegmented("deload-picker", "always", (value) => {
   program.deloads = value;
-  if (value === "auto" && currentWeek(program) === 4) program.week = 1; // skip a pending deload
+  if (value === "auto" && currentWeek(program) === 4) { // skip a pending deload: start the next block
+    program.week = 1;
+    program.block = (program.block || 1) + 1;
+  }
   if (session && session.week !== currentWeek(program)) session = null; // rebuild today's workout
   store.save("program", program);
   store.save("session", session);
@@ -548,6 +552,8 @@ function start() {
   // set up again (history is kept)
   if (program && program.version !== PROGRAM_VERSION) {
     program = migrateProgram(program);
+    session = null; // today's workout may come from the old plan; rebuild it
+    store.save("session", session);
     if (!program) {
       setTimeout(() => showToast("The app was updated. Please set up your program again."), 300);
     }

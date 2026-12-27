@@ -1,7 +1,7 @@
 // Builds a program from the setup answers and applies progressive overload.
 // Uses EXERCISES from exercises.js and the weight math in store.js.
 
-const PROGRAM_VERSION = 3; // bump when the program format changes (see migrateProgram)
+const PROGRAM_VERSION = 4; // bump when the program format changes (see migrateProgram)
 
 // Sets, reps, and rest (minutes) for each role in a workout, per goal.
 // targetMinutes: days add accessories until they reach this length.
@@ -17,18 +17,21 @@ const GOAL_SCHEMES = {
     main:      { sets: 5, reps: 3, rest: 4 },
     secondary: { sets: 3, reps: 6, rest: 3 },
     accessory: { sets: 3, min: 8, max: 12, rest: 2 },
+    lightAccessory: { min: 12, max: 15 },
     targetMinutes: 60,
   },
   powerbuilding: {
     main:      { sets: 4, reps: 5, rest: 3 },
     secondary: { sets: 3, reps: 8, rest: 2.5 },
     accessory: { sets: 3, min: 8, max: 12, rest: 1.5 },
+    lightAccessory: { min: 12, max: 15 },
     targetMinutes: 60,
   },
   bodybuilding: {
     main:      { sets: 4, reps: 8, rest: 2.5 },
     secondary: { sets: 3, reps: 10, rest: 2 },
     accessory: { sets: 4, min: 10, max: 15, rest: 1.5 },
+    lightAccessory: { min: 15, max: 20 },
     targetMinutes: 75,
   },
 };
@@ -99,47 +102,64 @@ const WARM_UP_MINUTES = 10;            // includes ramp-up sets
 const SETUP_MINUTES = 1.5;             // moving to and setting up each exercise
 const SET_MINUTES = { main: 0.75, secondary: 0.5, accessory: 0.5 }; // doing one set
 
-// Training-day rotations. Balance rules (checked by tests/check-balance.js):
-// - Weekly pulling sets >= pressing sets, every pressing day also has pulling,
-//   and rear-delt / rotator-cuff work every week, to keep shoulders healthy.
+// The training cycle: Legs, Push, Pull, twice, with different exercises each time.
+// It's a sequence, not a calendar: train whenever you like and the next workout
+// is always the next one in the cycle. Legs come every 3rd workout, so there are
+// never 2 leg workouts within 3 sessions.
+//
+// Balance rules (checked by tests/check-balance.js):
+// - Pulling sets >= pressing sets, every pressing day also has pulling, and
+//   rear-delt / rotator-cuff work every cycle, to keep shoulders healthy.
 // - Quads and hamstrings get similar volume.
-// - 4-5 days: no lower-body main lifts or pressing on back-to-back days.
-// - Every day takes 60-90 minutes.
-// - Accessories are in priority order, and a day uses as many as fit its time,
-//   so the most important balancing work (usually pulling) comes first.
-const FOUR_DAY_SPLIT = [
-  { name: "Squat Day",    focus: "lower", main: "squat",    secondary: ["romanian_deadlift"],
-    accessories: ["db_split_squat", "leg_curl", "leg_extension", "calf_raise", "hanging_leg_raise", "cable_crunch"] },
-  { name: "Bench Day",    focus: "upper", main: "bench",    secondary: ["barbell_row"],
-    accessories: ["face_pull", "lat_pulldown", "triceps_pushdown", "lateral_raise", "cable_chest_fly", "db_hammer_curl"] },
-  { name: "Deadlift Day", focus: "lower", main: "deadlift", secondary: ["front_squat"],
-    accessories: ["leg_press", "back_extension", "leg_curl", "calf_raise", "hanging_leg_raise", "cable_crunch"] },
-  { name: "Press Day",    focus: "upper", main: "ohp",      secondary: ["incline_bench"],
-    accessories: ["cable_row", "db_rear_delt_fly", "db_curl", "cable_external_rotation", "triceps_pushdown", "lateral_raise"] },
+// - No pressing on back-to-back workouts; never 2 leg workouts within 3.
+// - Every workout takes 60-90 minutes.
+// - Accessories are in priority order, and a day uses as many as fit its time.
+//
+// Variety:
+// - A list like ["leg_curl", "seated_leg_curl"] rotates each block: block 1 uses
+//   the first, block 2 the second, block 3 the first again. Main lifts never
+//   change, so strength progress stays comparable. All options share a pattern.
+// - B days ("light") use a higher accessory rep range than A days, so each
+//   muscle gets one heavier and one lighter session per cycle.
+// - No exercise appears twice in a cycle (before equipment swaps).
+const ROTATION = [
+  { name: "Legs A", focus: "lower", main: "squat",
+    secondary: [["romanian_deadlift", "db_rdl"]],
+    accessories: [["db_split_squat", "db_walking_lunge"], ["leg_curl", "seated_leg_curl"], "leg_extension",
+                  ["calf_raise", "seated_calf_raise"], ["hanging_leg_raise", "ab_wheel"]] },
+  { name: "Push A", focus: "upper", main: "bench",
+    secondary: [["incline_bench", "db_incline_press"]],
+    accessories: ["face_pull", ["cable_chest_fly", "db_fly"], ["triceps_pushdown", "overhead_cable_extension"],
+                  ["cable_lateral_raise", "lateral_raise"], "cable_y_raise"] },
+  { name: "Pull A", focus: "upper", main: null,
+    secondary: [["chest_supported_row", "db_row"], ["lat_pulldown", "close_grip_pulldown"]],
+    accessories: ["db_rear_delt_fly", ["db_curl", "incline_db_curl"], "straight_arm_pulldown",
+                  ["db_hammer_curl", "cable_curl"], "cable_crunch", ["db_shrug", "cable_shrug"]] },
+  { name: "Legs B", focus: "lower", main: "deadlift", light: true,
+    secondary: [["front_squat", "hack_squat"]],
+    accessories: ["leg_press", ["seated_leg_curl", "leg_curl"], "back_extension",
+                  ["seated_calf_raise", "calf_raise"], ["ab_wheel", "hanging_leg_raise"]] },
+  { name: "Push B", focus: "upper", main: "ohp", light: true,
+    secondary: [["machine_chest_press", "db_bench"]],
+    accessories: ["reverse_pec_deck", ["lateral_raise", "cable_lateral_raise"], ["overhead_cable_extension", "triceps_pushdown"],
+                  ["db_fly", "cable_chest_fly"], "db_external_rotation"] },
+  { name: "Pull B", focus: "upper", main: null, light: true,
+    secondary: [["barbell_row", "cable_row"], ["close_grip_pulldown", "lat_pulldown"]],
+    accessories: ["cable_external_rotation", ["incline_db_curl", "db_curl"], "db_pullover",
+                  ["cable_curl", "db_hammer_curl"], "pallof_press", ["cable_shrug", "db_shrug"]] },
 ];
 
-const SPLITS = {
-  // 3 days: full body, meant for every other day (e.g. Mon/Wed/Fri)
-  3: [
-    { name: "Squat Day",    focus: "full", main: "squat",    secondary: ["incline_bench"],
-      accessories: ["db_row", "face_pull", "leg_curl", "triceps_pushdown", "lateral_raise", "hanging_leg_raise"] },
-    { name: "Bench Day",    focus: "full", main: "bench",    secondary: ["romanian_deadlift"],
-      accessories: ["lat_pulldown", "db_split_squat", "db_rear_delt_fly", "db_curl", "cable_chest_fly", "cable_crunch"] },
-    { name: "Deadlift Day", focus: "full", main: "deadlift", secondary: ["ohp"],
-      accessories: ["cable_row", "face_pull", "leg_press", "lateral_raise", "leg_curl", "calf_raise"] },
-  ],
-  // 4 days: upper/lower, alternating
-  4: FOUR_DAY_SPLIT,
-  // 5 days: adds a pressing-free back and arms day before the next squat day
-  5: [
-    ...FOUR_DAY_SPLIT,
-    { name: "Back & Arms", focus: "upper", main: null, secondary: ["chest_supported_row", "lat_pulldown"],
-      accessories: ["db_curl", "triceps_pushdown", "face_pull", "lateral_raise", "db_hammer_curl", "cable_crunch"] },
-  ],
-};
+// Slot id (the first option) -> its rotating options
+const VARIATIONS = {};
+for (const day of ROTATION) {
+  for (const item of [...day.secondary, ...day.accessories]) {
+    if (Array.isArray(item)) VARIATIONS[item[0]] = item;
+  }
+}
+const slotId = (item) => (Array.isArray(item) ? item[0] : item);
 
-function getSplit(program) {
-  return SPLITS[program.days];
+function getSplit() {
+  return ROTATION;
 }
 
 // Upgrade a program saved by an older version. Returns null if it can't be.
@@ -150,15 +170,21 @@ function migrateProgram(program) {
     delete program.split;
     program.version = 3;
   }
+  if (program.version === 3) {
+    // v3 had 3-, 4-, and 5-day splits; v4 has one Legs/Push/Pull cycle with
+    // rotating variations. Lift weights and swaps carry over by exercise id.
+    delete program.days;
+    program.nextDay = 0;
+    program.block = 1;
+    for (const id of Object.keys(program.swaps || {})) program.swaps[id] = true;
+    program.version = 4;
+  }
   return program.version === PROGRAM_VERSION ? program : null;
 }
 
 // Easier on the shoulders: dumbbells and a neutral grip let the joint move naturally
-const SHOULDER_FRIENDLY_SWAPS = {
-  bench: "db_bench",
-  incline_bench: "db_incline_press",
-  ohp: "db_shoulder_press",
-};
+// (these slots switch to their dumbbell alt)
+const SHOULDER_FRIENDLY_SLOTS = ["bench", "incline_bench", "ohp"];
 
 const WARM_UPS = {
   upper: "Shoulders first: band pull-aparts 2×15, band external rotations 2×15, arm circles. Then 2–3 lighter ramp-up sets of your first lift.",
@@ -169,7 +195,7 @@ const WARM_UPS = {
 // answers: { goal, experience, days, equipment, shoulders,
 //            maxes: { squat: { weightKg, reps } | null, ... } }
 function createProgram(answers, unit) {
-  const split = SPLITS[answers.days];
+  const split = ROTATION;
   const scheme = GOAL_SCHEMES[answers.goal];
 
   // Estimated 1RM for each main lift, from the heavy set entered in setup
@@ -179,32 +205,31 @@ function createProgram(answers, unit) {
     startMaxes[id] = set ? estimate1RM(set.weightKg, set.reps) : null;
   }
 
-  // Swaps: slot exercise id -> exercise actually used
-  // "dumbbells": every exercise that has an alternative
+  // Swaps: slot id -> true means "use the exercise's alt" (when it has one)
+  // "dumbbells": every slot
   // "mixed": barbell main lifts, dumbbell compound variations (secondary slots)
   const swaps = {};
   for (const day of split) {
     for (const slot of allSlots(day)) {
-      const alt = EXERCISES[slot.slotId].alt;
       const swap = answers.equipment === "dumbbells" ||
                    (answers.equipment === "mixed" && slot.role === "secondary");
-      if (alt && swap) swaps[slot.slotId] = alt;
+      if (swap) swaps[slot.slotId] = true;
     }
   }
   if (answers.shoulders === "yes") {
-    Object.assign(swaps, SHOULDER_FRIENDLY_SWAPS);
+    for (const id of SHOULDER_FRIENDLY_SLOTS) swaps[id] = true;
   }
 
   const program = {
     version: PROGRAM_VERSION,
     goal: answers.goal,
     experience: answers.experience,
-    days: answers.days,
     deloads: answers.experience === "beginner" ? "auto" : "always", // changeable in Settings
     swaps,
     startMaxes,
     lifts: {}, // exercise id -> { weightKg, reps, fails }
     nextDay: 0,
+    block: 1, // counts blocks; picks each slot's variation
     createdAt: new Date().toISOString(),
   };
 
@@ -219,8 +244,8 @@ function createProgram(answers, unit) {
 function allSlots(day) {
   return [
     ...(day.main ? [{ slotId: day.main, role: "main" }] : []),
-    ...day.secondary.map((id) => ({ slotId: id, role: "secondary" })),
-    ...day.accessories.map((id) => ({ slotId: id, role: "accessory" })),
+    ...day.secondary.map((item) => ({ slotId: slotId(item), role: "secondary" })),
+    ...day.accessories.map((item) => ({ slotId: slotId(item), role: "accessory", light: Boolean(day.light) })),
   ];
 }
 
@@ -252,15 +277,34 @@ function workoutMinutes(slots, scheme, week = 2) {
   return slots.reduce((total, slot) => total + exerciseMinutes(slot.role, scheme, week), WARM_UP_MINUTES);
 }
 
-// The exercise used for a slot, after any swap
-function resolveExercise(program, slotId) {
-  return (program.swaps || {})[slotId] || slotId;
+// The variation a slot uses this block, before any swap.
+// Example: ["leg_curl", "seated_leg_curl"] -> block 1 Lying, block 2 Seated, block 3 Lying.
+function slotVariant(program, id) {
+  const options = VARIATIONS[id] || [id];
+  return options[((program.block || 1) - 1) % options.length];
+}
+
+// The exercise used for a slot: its variation, or that variation's alt if swapped
+function resolveExercise(program, id) {
+  const variant = slotVariant(program, id);
+  const alt = EXERCISES[variant].alt;
+  return (program.swaps || {})[id] && alt ? alt : variant;
 }
 
 // Rep range for double progression. Compound slots: target reps to +4.
-function repRange(role, scheme) {
-  if (role === "accessory") return [scheme.accessory.min, scheme.accessory.max];
+// Accessories on light (B) days use the higher lightAccessory range.
+function repRange(role, scheme, light = false) {
+  if (role === "accessory") {
+    const range = light ? scheme.lightAccessory : scheme.accessory;
+    return [range.min, range.max];
+  }
   return [scheme[role].reps, scheme[role].reps + 4];
+}
+
+// Where an exercise's progress is saved. Light-day accessories are tracked apart,
+// since the same exercise needs a lighter weight for higher reps.
+function liftKey(id, slot) {
+  return slot.light && slot.role === "accessory" ? `${id}@light` : id;
 }
 
 function isLinear(id) {
@@ -270,15 +314,16 @@ function isLinear(id) {
 // Progress for an exercise, created the first time it's used
 function liftState(program, slot, unit) {
   const id = resolveExercise(program, slot.slotId);
-  if (!program.lifts[id]) {
-    program.lifts[id] = startingState(id, slot.role, program, unit);
+  const key = liftKey(id, slot);
+  if (!program.lifts[key]) {
+    program.lifts[key] = startingState(id, slot, program, unit);
   }
-  return program.lifts[id];
+  return program.lifts[key];
 }
 
-function startingState(id, role, program, unit) {
+function startingState(id, slot, program, unit) {
   const exercise = EXERCISES[id];
-  const reps = repRange(role, GOAL_SCHEMES[program.goal])[0];
+  const reps = repRange(slot.role, GOAL_SCHEMES[program.goal], slot.light)[0];
 
   const parentMax = exercise.parent && program.startMaxes[exercise.parent];
   const oneRepMax = MAIN_LIFTS.includes(id)
@@ -324,7 +369,7 @@ function buildExercise(program, slot, unit, week = currentWeek(program)) {
   const scheme = GOAL_SCHEMES[program.goal];
   const state = liftState(program, slot, unit);
   const linear = isLinear(id);
-  const range = repRange(slot.role, scheme);
+  const range = repRange(slot.role, scheme, slot.light);
   const plan = weekPlan(slot.role, scheme, week);
 
   // Barbell lifts: the stored weight is for the standard reps (week 2). Other weeks
@@ -346,6 +391,8 @@ function buildExercise(program, slot, unit, week = currentWeek(program)) {
     id,
     slotId: slot.slotId,
     role: slot.role,
+    light: Boolean(slot.light),
+    liftKey: liftKey(id, slot),
     name: exercise.name,
     linear,
     baseReps: linear ? scheme[slot.role].reps : null,
@@ -389,16 +436,16 @@ function bestSet1RM(exercise) {
 // Switch a session exercise to its alternative, or back. Remembered for future workouts.
 function swapExercise(program, session, index, unit) {
   const current = session.exercises[index];
-  const alt = EXERCISES[current.slotId].alt;
-  if (!alt) return;
+  if (!EXERCISES[slotVariant(program, current.slotId)].alt) return;
 
   program.swaps = program.swaps || {};
   if (program.swaps[current.slotId]) {
     delete program.swaps[current.slotId];
   } else {
-    program.swaps[current.slotId] = alt;
+    program.swaps[current.slotId] = true;
   }
-  session.exercises[index] = buildExercise(program, { slotId: current.slotId, role: current.role }, unit, session.week);
+  const slot = { slotId: current.slotId, role: current.role, light: current.light };
+  session.exercises[index] = buildExercise(program, slot, unit, session.week);
 }
 
 // Applies progressive overload (not in a deload week), moves to the next day,
@@ -408,7 +455,7 @@ function finishSession(program, session, unit) {
 
   if (!deload) {
     for (const exercise of session.exercises) {
-      const state = program.lifts[exercise.id];
+      const state = program.lifts[exercise.liftKey || exercise.id];
       if (exercise.linear) {
         progressLinear(state, exercise, program.experience, unit);
       } else {
@@ -420,6 +467,7 @@ function finishSession(program, session, unit) {
   program.nextDay = (program.nextDay + 1) % getSplit(program).length;
   if (program.nextDay === 0) {
     program.week = weekAfter(program, currentWeek(program));
+    if (program.week === 1) program.block = (program.block || 1) + 1; // new block: new variations
   }
 
   return {

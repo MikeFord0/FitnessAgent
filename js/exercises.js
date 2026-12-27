@@ -2,7 +2,7 @@
 // pattern:   movement pattern, used to keep programs balanced (tests/check-balance.js)
 //            "quad" | "ham" | "push-h" | "push-v" | "pull-h" | "pull-v" |
 //            "rear-delt" (rear delts + rotator cuff) | "side-delt" |
-//            "biceps" | "triceps" | "calf" | "core"
+//            "biceps" | "triceps" | "calf" | "core" | "traps"
 // equipment: "barbell" | "dumbbell" | "cable" | "machine" | "bodyweight"
 //            Barbell lifts add weight every successful session (linear progression);
 //            everything else works up a rep range first (double progression).
@@ -41,10 +41,27 @@ const EXERCISES = {
   db_overhead_extension: { name: "DB Overhead Triceps Extension",   pattern: "triceps",   equipment: "dumbbell" },
   db_hammer_curl:        { name: "DB Hammer Curl",                  pattern: "biceps",    equipment: "dumbbell", perHand: true },
   db_fly:                { name: "DB Chest Fly",                    pattern: "push-h",    equipment: "dumbbell", perHand: true },
+  db_shrug:              { name: "DB Shrug",                        pattern: "traps",     equipment: "dumbbell", perHand: true },
+  db_pullover:           { name: "DB Pullover",                     pattern: "pull-v",    equipment: "dumbbell" },
+  incline_db_curl:       { name: "Incline DB Curl",                 pattern: "biceps",    equipment: "dumbbell", perHand: true },
 
   // Cables, machines, bodyweight
-  leg_press:               { name: "Leg Press",               pattern: "quad",      equipment: "machine", lower: true, alt: "db_walking_lunge" },
-  leg_curl:                { name: "Leg Curl",                pattern: "ham",       equipment: "machine", lower: true },
+  leg_press:               { name: "Leg Press",               pattern: "quad",      equipment: "machine", lower: true },
+  hack_squat:              { name: "Hack Squat",              pattern: "quad",      equipment: "machine", lower: true },
+  leg_curl:                { name: "Lying Leg Curl",          pattern: "ham",       equipment: "machine", lower: true },
+  seated_leg_curl:         { name: "Seated Leg Curl",         pattern: "ham",       equipment: "machine", lower: true },
+  seated_calf_raise:       { name: "Seated Calf Raise",       pattern: "calf",      equipment: "machine" },
+  machine_chest_press:     { name: "Machine Chest Press",     pattern: "push-h",    equipment: "machine" },
+  reverse_pec_deck:        { name: "Reverse Pec Deck",        pattern: "rear-delt", equipment: "machine" },
+  ab_wheel:                { name: "Ab Wheel Rollout",        pattern: "core",      equipment: "bodyweight" },
+  close_grip_pulldown:     { name: "Close-Grip Pulldown",     pattern: "pull-v",    equipment: "cable" },
+  straight_arm_pulldown:   { name: "Straight-Arm Pulldown",   pattern: "pull-v",    equipment: "cable" },
+  cable_lateral_raise:     { name: "Cable Lateral Raise",     pattern: "side-delt", equipment: "cable" },
+  cable_shrug:             { name: "Cable Shrug",             pattern: "traps",     equipment: "cable" },
+  cable_y_raise:           { name: "Cable Y-Raise",           pattern: "rear-delt", equipment: "cable" },
+  pallof_press:            { name: "Pallof Press",            pattern: "core",      equipment: "cable" },
+  cable_curl:              { name: "Cable Curl",              pattern: "biceps",    equipment: "cable" },
+  overhead_cable_extension:{ name: "Overhead Cable Triceps Extension", pattern: "triceps", equipment: "cable", alt: "db_overhead_extension" },
   leg_extension:           { name: "Leg Extension",           pattern: "quad",      equipment: "machine", lower: true },
   cable_crunch:            { name: "Cable Crunch",            pattern: "core",      equipment: "cable" },
   cable_chest_fly:         { name: "Cable Chest Fly",         pattern: "push-h",    equipment: "cable", alt: "db_fly" },

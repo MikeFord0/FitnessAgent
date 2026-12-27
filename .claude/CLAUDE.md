@@ -16,15 +16,24 @@ and weights progress automatically based on history.
 - Each set has its own weight (`exercise.weights`; older saves lack it, so always
   read via `setWeights()`). Progression uses `judgeSets()`: a set lighter than the
   working weight counts as a miss. Progress uses the best set's e1RM.
-- Every barbell/cable exercise has a dumbbell `alt` with the same movement
-  pattern; swaps are stored in `program.swaps` and offered on the Workout screen.
-- Balance rules for shoulder health and avoiding muscular imbalances: weekly
-  pulling ≥ pressing, rear-delt/rotator-cuff work every week, quads ≈ hamstrings,
-  no back-to-back heavy lower or pressing days (4–5 day). These are listed above
-  `SPLITS` in program.js and enforced by `tests/check-balance.js`.
+- Sequence, not calendar: one 6-workout cycle (`ROTATION`): Legs A, Push A,
+  Pull A, Legs B, Push B, Pull B. The user trains whenever; the next workout is
+  the next in the cycle. Never 2 leg workouts within 3, no pressing twice in a row.
+- Variety: a slot written as `["leg_curl", "seated_leg_curl"]` rotates each block
+  (`program.block`, `slotVariant()`); options must share a pattern. Main lifts never
+  rotate. No exercise twice in a cycle (before swaps). B days are `light: true`:
+  accessories use `lightAccessory` reps, with progress saved under `id@light`.
+- Many barbell/cable exercises have a dumbbell `alt` with the same movement
+  pattern; `program.swaps[slotId] = true` means "use this block's variation's alt",
+  offered on the Workout screen.
+- Balance rules for shoulder health and avoiding muscular imbalances: per-cycle
+  pulling ≥ pressing, rear-delt/rotator-cuff work every cycle, quads ≈ hamstrings.
+  These are listed above `ROTATION` in program.js and enforced by
+  `tests/check-balance.js` for every goal, block variation, and equipment option.
 - 4-week blocks (`BLOCK_WEEKS`, `weekPlan()`): Volume (reps +3), Strength
   (standard), Heavy (reps −2, +1 set), Deload (half sets, 80% weight, no
-  progression). A block week = one pass through the rotation (`program.week`).
+  progression). A block "week" = one pass through the cycle (`program.week`); the
+  UI calls it a "cycle" since it isn't a calendar week.
   Barbell weights are stored for the standard reps and converted per week via
   estimated 1RM. Deload sessions are excluded from Progress charts.
   Deloads are a setting (`program.deloads`): "always" (week 4, default for
@@ -38,8 +47,9 @@ and weights progress automatically based on history.
 ## Evidence rules (from the Dec 2026 research review; keep changes consistent)
 - Effort: every exercise shows reps-in-reserve (`EFFORT`): main 2–3, secondary
   1–3, accessories 0–2, deload 4+. Growth needs sets near failure; strength doesn't.
-- Volume: bodybuilding must give chest, back, quads, hams ≥ 10 weekly fractional
-  sets (checked in `tests/check-balance.js`; add new exercises to its `MUSCLES`).
+- Volume: bodybuilding must give chest, back, quads, hams ≥ 15 fractional sets
+  per cycle, ≈ 10 a week at 4 workouts a week (checked in `tests/check-balance.js`;
+  add new exercises to its `MUSCLES`).
 - Reps used for 1RM math stay ≤ 10 (Epley is unreliable above that): setup heavy
   set 1–10 reps, Volume week capped at 10.
 - Rests: ≥ 90 s for accessories, 2–4 min for compounds.
