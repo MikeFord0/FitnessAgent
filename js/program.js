@@ -119,6 +119,9 @@ const SET_MINUTES = { main: 0.75, secondary: 0.5, accessory: 0.5 }; // doing one
 // - A list like ["leg_curl", "seated_leg_curl"] rotates each block: block 1 uses
 //   the first, block 2 the second, block 3 the first again. Main lifts never
 //   change, so strength progress stays comparable. All options share a pattern.
+//   Powerlifting also keeps secondary lifts fixed: they're practice for the main
+//   lifts, and frequent changes to skill lifts can slow strength gains.
+//   (Kassiano 2022: planned, anatomy-based variation helps; random variation hurts.)
 // - B days ("light") use a higher accessory rep range than A days, so each
 //   muscle gets one heavier and one lighter session per cycle.
 // - No exercise appears twice in a cycle (before equipment swaps).
@@ -140,7 +143,7 @@ const ROTATION = [
     accessories: ["leg_press", ["seated_leg_curl", "leg_curl"], "back_extension",
                   ["seated_calf_raise", "calf_raise"], ["ab_wheel", "hanging_leg_raise"]] },
   { name: "Push B", focus: "upper", main: "ohp", light: true,
-    secondary: [["machine_chest_press", "db_bench"]],
+    secondary: [["close_grip_bench", "db_bench"]], // a 2nd bench-pattern session each cycle
     accessories: ["reverse_pec_deck", ["lateral_raise", "cable_lateral_raise"], ["overhead_cable_extension", "triceps_pushdown"],
                   ["db_fly", "cable_chest_fly"], "db_external_rotation"] },
   { name: "Pull B", focus: "upper", main: null, light: true,
@@ -151,10 +154,12 @@ const ROTATION = [
 
 // Slot id (the first option) -> its rotating options
 const VARIATIONS = {};
+const SECONDARY_SLOTS = new Set();
 for (const day of ROTATION) {
   for (const item of [...day.secondary, ...day.accessories]) {
     if (Array.isArray(item)) VARIATIONS[item[0]] = item;
   }
+  for (const item of day.secondary) SECONDARY_SLOTS.add(Array.isArray(item) ? item[0] : item);
 }
 const slotId = (item) => (Array.isArray(item) ? item[0] : item);
 
@@ -280,6 +285,7 @@ function workoutMinutes(slots, scheme, week = 2) {
 // The variation a slot uses this block, before any swap.
 // Example: ["leg_curl", "seated_leg_curl"] -> block 1 Lying, block 2 Seated, block 3 Lying.
 function slotVariant(program, id) {
+  if (program.goal === "powerlifting" && SECONDARY_SLOTS.has(id)) return id;
   const options = VARIATIONS[id] || [id];
   return options[((program.block || 1) - 1) % options.length];
 }

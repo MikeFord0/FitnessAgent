@@ -21,7 +21,9 @@ and weights progress automatically based on history.
   the next in the cycle. Never 2 leg workouts within 3, no pressing twice in a row.
 - Variety: a slot written as `["leg_curl", "seated_leg_curl"]` rotates each block
   (`program.block`, `slotVariant()`); options must share a pattern. Main lifts never
-  rotate. No exercise twice in a cycle (before swaps). B days are `light: true`:
+  rotate, and for powerlifting secondary lifts don't either (skill practice).
+  No exercise twice in a cycle (before swaps). Push B's close-grip bench gives
+  bench a 2nd exposure per cycle (strength benefits from frequency). B days are `light: true`:
   accessories use `lightAccessory` reps, with progress saved under `id@light`.
 - Many barbell/cable exercises have a dumbbell `alt` with the same movement
   pattern; `program.swaps[slotId] = true` means "use this block's variation's alt",

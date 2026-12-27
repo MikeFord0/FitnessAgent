@@ -34,6 +34,7 @@ for (const [id, options] of Object.entries(VARIATIONS)) {
       `${id}: variation ${option} has a different pattern`);
   }
 }
+const powerliftingSecondaries = {}; // block -> secondary lifts, which must not rotate
 const BLOCKS = Math.max(...Object.values(VARIATIONS).map((options) => options.length));
 for (const [id, exercise] of Object.entries(EXERCISES)) {
   if (!exercise.alt) continue;
@@ -52,7 +53,7 @@ const MUSCLES = {
   leg_curl: { hams: 1 }, seated_leg_curl: { hams: 1 }, back_extension: { hams: 0.5, glutes: 0.5 },
   bench: { chest: 1, triceps: 0.5, shoulders: 0.5 }, db_bench: { chest: 1, triceps: 0.5, shoulders: 0.5 },
   incline_bench: { chest: 1, triceps: 0.5, shoulders: 0.5 }, db_incline_press: { chest: 1, triceps: 0.5, shoulders: 0.5 },
-  cable_chest_fly: { chest: 1 }, db_fly: { chest: 1 }, machine_chest_press: { chest: 1, triceps: 0.5, shoulders: 0.5 },
+  cable_chest_fly: { chest: 1 }, db_fly: { chest: 1 }, close_grip_bench: { chest: 1, triceps: 0.5, shoulders: 0.5 },
   ohp: { shoulders: 1, triceps: 0.5 }, db_shoulder_press: { shoulders: 1, triceps: 0.5 },
   barbell_row: { back: 1, biceps: 0.5 }, db_row: { back: 1, biceps: 0.5 },
   chest_supported_row: { back: 1, biceps: 0.5 }, cable_row: { back: 1, biceps: 0.5 }, lat_pulldown: { back: 1, biceps: 0.5 },
@@ -119,6 +120,10 @@ for (const goal of Object.keys(GOAL_SCHEMES)) {
 
         check(new Set(ids).size === ids.length, `${label} ${day.name}: same exercise twice`);
         if (variant === "barbell") cycleIds.push(...ids);
+        if (goal === "powerlifting" && variant === "barbell") {
+          (powerliftingSecondaries[block] = powerliftingSecondaries[block] || [])
+            .push(...ids.filter((id, i) => slots[i].role === "secondary"));
+        }
         check(!presses || pulls, `${label} ${day.name}: pressing without any pulling`);
         dayInfo.push({ presses, legs: day.focus === "lower" });
       }
@@ -158,6 +163,9 @@ for (const goal of Object.keys(GOAL_SCHEMES)) {
     }
   }
 }
+
+const blockLists = Object.values(powerliftingSecondaries).map((ids) => ids.join(","));
+check(new Set(blockLists).size === 1, "powerlifting: secondary lifts change between blocks");
 
 console.table(rows);
 if (problems.length) {

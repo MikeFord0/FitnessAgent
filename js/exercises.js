@@ -22,6 +22,7 @@ const EXERCISES = {
   front_squat:       { name: "Front Squat",         pattern: "quad",   equipment: "barbell", lower: true, parent: "squat",    ratio: 0.75, alt: "db_split_squat" },
   romanian_deadlift: { name: "Romanian Deadlift",   pattern: "ham",    equipment: "barbell", lower: true, parent: "deadlift", ratio: 0.6,  alt: "db_rdl" },
   incline_bench:     { name: "Incline Bench Press", pattern: "push-h", equipment: "barbell", parent: "bench", ratio: 0.75, alt: "db_incline_press" },
+  close_grip_bench:  { name: "Close-Grip Bench Press", pattern: "push-h", equipment: "barbell", parent: "bench", ratio: 0.85, alt: "db_bench" },
   barbell_row:       { name: "Barbell Row",         pattern: "pull-h", equipment: "barbell", parent: "bench", ratio: 0.7,  alt: "db_row" },
 
   // Dumbbell (single-arm and single-leg work also evens out left/right differences)
@@ -51,7 +52,6 @@ const EXERCISES = {
   leg_curl:                { name: "Lying Leg Curl",          pattern: "ham",       equipment: "machine", lower: true },
   seated_leg_curl:         { name: "Seated Leg Curl",         pattern: "ham",       equipment: "machine", lower: true },
   seated_calf_raise:       { name: "Seated Calf Raise",       pattern: "calf",      equipment: "machine" },
-  machine_chest_press:     { name: "Machine Chest Press",     pattern: "push-h",    equipment: "machine" },
   reverse_pec_deck:        { name: "Reverse Pec Deck",        pattern: "rear-delt", equipment: "machine" },
   ab_wheel:                { name: "Ab Wheel Rollout",        pattern: "core",      equipment: "bodyweight" },
   close_grip_pulldown:     { name: "Close-Grip Pulldown",     pattern: "pull-v",    equipment: "cable" },
